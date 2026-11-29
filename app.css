@@ -1678,7 +1678,26 @@ p.px-sug{display:block}.px-miss{background:rgba(var(--accent-rgb),.14)}.px-miss 
 .ib-send .btn{flex:none;min-height:46px}
 .ib-hint{margin:6px 0 0}
 @media(max-width:480px){.ib-send .btn span{display:none}.ib-msg{max-width:92%}.ib-log{max-height:44vh}}
-.am-chat-row{all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:center;width:100%;padding:10px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.am-chat-row{all:unset;box-sizing:border-box;display:flex;gap:10px;align-items:center;width:100%;padding:10px;border-bottom:1px solid var(--line);border-radius:10px;cursor:pointer}
+.am-chat-row:hover{background:var(--hover,rgba(127,127,127,.08))}
+.am-chat-row.on{background:var(--accent-soft,rgba(255,64,160,.12))}
+.am-chat-row.new .ac-nm,.am-chat-row.new .ac-last{color:var(--ink);font-weight:700}
+.ac-av{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;background:var(--accent-soft);color:var(--accent-strong)}
+.ac-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-last{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ac-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.ac-filter{display:flex;gap:6px;flex-wrap:wrap}
+.ac-f{all:unset;cursor:pointer;padding:6px 12px;border-radius:999px;border:1px solid var(--line);font-weight:700;font-size:.9em}
+.ac-f.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.ac-q{max-width:260px;flex:1 1 180px}
+.ac-grid{display:grid;grid-template-columns:minmax(240px,320px) 1fr;gap:14px;align-items:start}
+.ac-list{max-height:min(64vh,560px);overflow:auto;border:1px solid var(--line);border-radius:14px;padding:4px}
+.ac-conv{min-width:0}
+.ac-conv .ib-log{margin-top:10px;max-height:min(52vh,480px)}
+.ac-head{display:flex;gap:8px;align-items:center}
+.ac-back{display:none}
+.ac-none{border:1px dashed var(--line);border-radius:14px;padding:40px 16px;text-align:center}
+@media (max-width:760px){.ac-grid{grid-template-columns:1fr}.ac-grid .ac-conv{display:none}.ac-grid.open .ac-list{display:none}.ac-grid.open .ac-conv{display:block}.ac-back{display:inline-flex}.ac-x{display:none}.ac-q{max-width:none}.ac-list{max-height:none}.ac-bar.ac-hide{display:none}}
 .am-chat-row:last-child{border-bottom:0}
 .am-chat-row .ib-n{flex:none}
 .am-chat-row.on b{color:var(--accent-strong)}
