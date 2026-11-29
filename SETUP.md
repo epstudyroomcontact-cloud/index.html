@@ -666,6 +666,13 @@ Làm một lần, sau đó mỗi buổi chỉ cần bấm Start Streaming trong 
 - **Tiết kiệm Firebase:** không ghi gì trong lúc kéo. Thả trong tuần đang mở thì gộp vào lần lưu sẵn có (nhiều lần thả trong nửa giây = 1 lần ghi). Thả sang tuần khác ở lịch tháng: 1 lần ghi gộp (batch) cho cả hai tuần. Lịch tháng đọc mỗi tuần 1 lần và dùng chung với thống kê tháng. Vẫn là `users/<uid>/planner/<tuần>` nên **không cần dán lại `firestore.rules`**.
 - Xem thử: `?demo=1&as=admin#/planner`. Chữ đủ 8 ngôn ngữ: en/vi cuối `planner.js` (tìm `pl_dnd_hint`), 6 ngôn ngữ còn lại trong `planner-i18n.js` (`X7`). Phiên bản file v=248.
 
+### 22.bg. Hộp thư khách tách riêng, gọn như ứng dụng nhắn tin (không cần dán lại rules)
+- **Admin → Thành viên & Người đồng hành → Hộp thư**: chỉ còn tin khách nhắn. Máy tính: danh sách bên trái, cuộc trò chuyện bên phải. Điện thoại: bấm tên để mở, bấm ← để quay lại danh sách.
+- Lọc nhanh **Tất cả / Chưa đọc / Đã chặn** và ô **tìm theo tên hoặc email** (lọc ngay trên máy, không tốn lượt đọc). Người có tin chưa đọc được in đậm, có số đỏ.
+- **Gửi thông báo**, **Tin đã gửi** và **Tin nhắn tự động** chuyển sang tab mới **Thông báo** ngay bên cạnh. Mở Hộp thư giờ không tải danh sách Người đồng hành nữa nên còn tốn ít lượt đọc hơn trước.
+- Nút phong bì ✉️ trên thanh trên vẫn mở thẳng Hộp thư và cuộc trò chuyện chưa đọc mới nhất.
+- Phiên bản file v=257.
+
 ### 22.bf. Nút "Chặn" khách trong Hộp thư khách (CẦN dán lại `firestore.rules`)
 - **Admin → Tin nhắn → Hộp thư khách**: mở cuộc trò chuyện, bấm **🚫 Chặn**. Khách đó không gửi tin cho bạn được nữa (rules chặn ngay trên máy chủ, không lách qua web được); trong hộp thư của họ hiện dòng "Tài khoản của bạn tạm thời không thể gửi tin nhắn… liên hệ qua email". Bạn vẫn nhắn cho họ được.
 - Khách bị chặn có biểu tượng 🚫 trong danh sách. Muốn cho nhắn lại: mở cuộc trò chuyện, bấm **Bỏ chặn**.
