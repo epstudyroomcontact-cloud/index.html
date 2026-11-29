@@ -1286,7 +1286,8 @@ async function tabMessages(){
   A('<p class="muted">Đang tải…</p>'); let comps = [], msgs = [];
   if (DEMO) { comps = [{ id:'u1', name:'Linh', email:'linh@mail.com', until:DT.now().plus({ days:20 }).toISODate() }, { id:'u2', name:'Daniel', email:'d@mail.com', until:DT.now().plus({ days:3 }).toISODate() }, { id:'u3', name:'Mai', email:'mai@mail.com', until:DT.now().minus({ days:5 }).toISODate() }];
     msgs = window._amDemo || (window._amDemo = [{ id:'m1', kind:'urgent', title:'Bảo trì Planner tối nay', body:'Từ 22:00 đến 22:30 Planner tạm dừng để nâng cấp.', uids:['u1', 'u2'], grp:'active', n:2, createdAt:Date.now() - 2 * 36e5 }]); }
-  else try { [comps, msgs] = await Promise.all([withTimeout(getAll('companions', null, 500), 15000, 'Danh sách Người đồng hành'), withTimeout(getAll('companion_msgs', 'createdAt', 50), 15000, 'Tin đã gửi')]); } catch (e) { return A(loadError(e, 'amReload')); }
+  else if (window._amComps && Date.now() - (window._amAt || 0) < 300000) { comps = window._amComps; msgs = window._amMsgs || []; }   // tiết kiệm lượt đọc: nhớ 5 phút (đổi nhóm người nhận, quay lại tab không đọc lại)
+  else try { [comps, msgs] = await Promise.all([withTimeout(getAll('companions', null, 500), 15000, 'Danh sách Người đồng hành'), withTimeout(getAll('companion_msgs', 'createdAt', 20), 15000, 'Tin đã gửi')]); window._amAt = Date.now(); } catch (e) { return A(loadError(e, 'amReload')); }
   window._amComps = comps; window._amMsgs = msgs;
   const form = aCard('Gửi thông báo', `<p class="small muted">Tin hiện trong web của người nhận: nút phong bì ✉️ trên thanh trên có chấm đỏ, mở web là có dòng báo. Họ bấm vào để đọc (bạn thấy ai đã đọc); bấm Trả lời là nhắn lại cho bạn ở Hộp thư khách phía trên. Không gửi email ra ngoài.</p>
     <div class="field"><label class="label">Gửi tới</label><div class="am-grp">${AM_GRP.map(([k, l]) => `<label class="small"><input type="radio" name="am-grp" data-change="amGrp" value="${k}" ${AM.grp === k ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>
@@ -1321,7 +1322,7 @@ function acStop(){ if (AC.unsub) { AC.unsub(); AC.unsub = null; } if (AC.munsub)
 function acStart(){
   if (DEMO) { if (!AC.ready) { AC.list = window._acDemo || (window._acDemo = [{ id:'u2', name:'Daniel', email:'d@mail.com', lastText:'Planner của mình hôm qua không lưu được việc mới…', lastBy:'u', lastAt:Date.now() - 6e5, unreadA:1 }, { id:'u1', name:'Linh', email:'linh@mail.com', lastText:'Cảm ơn bạn nhiều!', lastBy:'u', lastAt:Date.now() - 9e6, unreadA:0 }]); AC.ready = true; } acRender(); return; }
   if (AC.unsub) return acRender();
-  AC.unsub = db.collection('chats').orderBy('lastAt', 'desc').limit(50).onSnapshot(sn => {
+  AC.unsub = db.collection('chats').orderBy('lastAt', 'desc').limit(30).onSnapshot(sn => {
     if (!$('am-chat')) return acStop();                                    // đã rời tab
     AC.list = sn.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:'estimate' }) })); AC.ready = true;
     const c = AC.list.find(x => x.id === AC.cur); if (c && +c.unreadA && !document.hidden) db.collection('chats').doc(c.id).update({ unreadA:0 }).catch(() => {});
@@ -1331,7 +1332,7 @@ function acStart(){
 function acOpen(uid){
   AC.cur = uid; AC.msgs = []; AC.draft = ''; if (AC.munsub) { AC.munsub(); AC.munsub = null; }
   if (DEMO) { AC.msgs = uid === 'u2' ? [{ id:'1', by:'u', text:'Chào bạn, Planner của mình hôm qua không lưu được việc mới, bạn xem giúp mình với.', at:Date.now() - 6e5 }] : uid === 'u1' ? [{ id:'2', by:'a', text:'Chào Linh, gói của bạn đã được gia hạn nhé.', at:Date.now() - 1e7 }, { id:'3', by:'u', text:'Cảm ơn bạn nhiều!', at:Date.now() - 9e6 }] : []; const c = AC.list.find(x => x.id === uid); if (c) c.unreadA = 0; acRender(); return; }
-  AC.munsub = db.collection('chats').doc(uid).collection('m').orderBy('at').limitToLast(200).onSnapshot(sn => { if (!$('am-chat')) return acStop(); AC.msgs = sn.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:'estimate' }) })); acRender(); }, e => console.warn('chat msgs', e.code));
+  AC.munsub = db.collection('chats').doc(uid).collection('m').orderBy('at').limitToLast(50).onSnapshot(sn => { if (!$('am-chat')) return acStop(); AC.msgs = sn.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:'estimate' }) })); acRender(); }, e => console.warn('chat msgs', e.code));
   const c = AC.list.find(x => x.id === uid); if (c && +c.unreadA) db.collection('chats').doc(uid).update({ unreadA:0 }).catch(() => {});
   acRender();
 }
@@ -1377,7 +1378,7 @@ function adminWatchChats(){
 CHANGES.amGrp = el => { AM.grp = el.value; AM.kind = val('am-kind') || AM.kind; const t0 = val('am-title'), b0 = ($('am-body') || {}).value || ''; tabMessages().then(() => { if ($('am-title')) $('am-title').value = t0; if ($('am-body')) $('am-body').value = b0; }); };
 CHANGES.amPick = el => { if (el.checked) AM.pick.add(el.dataset.id); else AM.pick.delete(el.dataset.id); amCount(); };
 Object.assign(ACTIONS, {
-  amReload: () => tabMessages(),
+  amReload: () => { window._amAt = 0; tabMessages(); },
   msgTo: el => { AC.cur = ''; location.hash = '#/admin/messages'; setTimeout(() => acOpen(el.dataset.id), 400); },
   amSend: async el => {
     const title = val('am-title').slice(0, 100), body = (($('am-body') || {}).value || '').trim().slice(0, 1000), kind = val('am-kind') || 'info', uids = [...new Set(amTargets().map(c => c.id))];
@@ -1388,7 +1389,7 @@ Object.assign(ACTIONS, {
     const m = { title, body, kind, uids, grp:AM.grp, n:uids.length, createdAt:TS() };
     el.disabled = true;
     try {
-      if (DEMO) window._amDemo.unshift({ ...m, id:'m' + Date.now(), createdAt:Date.now() }); else await db.collection('companion_msgs').add(m);
+      if (DEMO) window._amDemo.unshift({ ...m, id:'m' + Date.now(), createdAt:Date.now() }); else { const ref = await db.collection('companion_msgs').add(m); window._amMsgs = [{ ...m, id:ref.id, createdAt:Date.now() }, ...(window._amMsgs || [])].slice(0, 20); }
       AM.kind = 'info'; if (AM.grp === 'pick') AM.pick.clear(); ok(`Đã gửi tới ${uids.length} người ✔`); tabMessages();
     } catch (e) { el.disabled = false; fail(e); }
   },
