@@ -417,6 +417,7 @@ function loadDemo(){
   content = { texts:{}, images:{}, faq:null };
   if (DEMO_AS) { state.user = { uid:'demo', email:'demo@epstudyroom.com', displayName:'Demo', emailVerified:true, metadata:{ creationTime:new Date().toUTCString() } }; state.isAdmin = DEMO_AS === 'admin'; if (state.isAdmin) loadAdmin().catch(() => {}); }
   library = [{ id:'planner', name:'30-Day Study Planner (PDF)', orderCode:'EP-DEMO1' }];
+  if (DEMO_AS) setTimeout(ibStart, 0);
   if (DEMO_AS) { const d = []; for (let i = Math.min(800, Math.max(0, +QP.get('days') || 11)); i >= 1; i--) d.push(DT.now().minus({ days:i }).toISODate()); profile = { displayName:'Demo', moon:{ startedAt:Date.now() - 12 * 86400000, days:d, rounds:0 } }; state.companion = DEMO_AS === 'admin'; }
 }
 
@@ -530,8 +531,10 @@ auth.onAuthStateChanged(async u => {
     await loadTrial(u);
     if (typeof grpPing === 'function') grpPing();                   // đã biết là Người đồng hành: báo lại trạng thái nhóm học (lần gọi trước còn chạy trước khi biết quyền)
     startLibrary();
+    ibStart();                                                         // hộp thư Người đồng hành (tin admin gửi)
     if (state.companion || state.isAdmin || trialActive()) loadPlanner().then(() => plPrefetch()).catch(() => {});     // tải sẵn planner.js lúc rảnh để mở Planner không phải chờ tải file
   }
+  else ibStop();
   render(true);
 });
 const saveProfileNow = () => {
@@ -689,6 +692,7 @@ function renderChrome(){
   $('tb-title').textContent = t(titles[route.name] || 'nav_home');
   const dot = $('cart-dot'); dot.textContent = cartN; dot.classList.toggle('hidden', !cartN);
   $('btn-edit').classList.toggle('hidden', !state.isAdmin);
+  ibDot();
   $('btn-edit').classList.toggle('on', state.editMode);
   $('tab-title').textContent = tabName();
   $('btn-menu').classList.toggle('has-dot', moonNeedsCheckin());   // chấm nhắc điểm danh trên nút menu (điện thoại)
@@ -1216,6 +1220,76 @@ document.addEventListener('pointerdown', e => {
   document.body.appendChild(d); setTimeout(() => d.remove(), 650);
 }, { passive:true });
 window.addEventListener('hashchange', () => { document.body.classList.remove('nav-open'); $('cart-drawer').classList.remove('open'); render(true); window.scrollTo({ top:0 }); });
+
+/* =========================================================
+   HỘP THƯ NGƯỜI ĐỒNG HÀNH: admin gửi tin (sự cố, thông báo, cần liên lạc) tới tất cả / một nhóm / từng người (admin.js → tab "Tin nhắn").
+   companion_msgs/<id> = { title, body, kind:'info'|'issue'|'urgent', uids:[uid…], grp, n, createdAt }: người nhận chốt lúc admin bấm Gửi
+   companion_msgs/<id>/reads/<uid> = { at, name, reply?, repliedAt? }: người nhận tự ghi khi mở tin (admin thấy ai đã đọc) và khi trả lời.
+   Quyền nằm ở firestore.rules: chỉ admin gửi; mỗi người chỉ đọc được tin có uid của mình trong uids.
+   Nút phong bì ở thanh trên chỉ hiện khi tài khoản có ít nhất một tin, nên khách thường không thấy gì thêm.
+   ========================================================= */
+const IB = { dm:[], read:new Set(), replied:{}, unsub:[], key:'', ready:false, seen:new Set(), open:'' };
+const ibList = () => { const m = new Map(); IB.dm.forEach(x => m.set(x.id, x)); return [...m.values()].sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)).slice(0, 50); };
+const ibUnread = () => ibList().filter(x => !IB.read.has(x.id)).length;
+const ibReadKey = () => 'ibread_' + (state.user ? state.user.uid : '');
+function ibStop(){ IB.unsub.forEach(f => { try { f(); } catch (e) {} }); IB.unsub = []; IB.dm = []; IB.ready = false; IB.key = ''; IB.seen = new Set(); IB.replied = {}; ibDot(); }
+function ibStart(){
+  const u = state.user, key = u && !state.isAdmin ? u.uid : '';
+  if (key === IB.key) return; ibStop(); IB.key = key; if (!key) return;
+  IB.read = new Set(store.get(ibReadKey(), []));
+  if (DEMO) { const h = 36e5; IB.dm = [{ id:'d1', kind:'urgent', title:'Bảo trì Planner tối nay', body:'Chào bạn, từ 22:00 đến 22:30 (giờ Việt Nam) Planner sẽ tạm dừng để nâng cấp. Dữ liệu của bạn vẫn an toàn, bạn không cần làm gì thêm nhé.', createdAt:Date.now() - 2 * h },
+    { id:'d2', kind:'info', title:'Cảm ơn bạn đã đồng hành', body:'Gói của bạn đã được gia hạn. Nếu có gì chưa ổn, bạn bấm Trả lời ngay dưới tin này nhé.', createdAt:Date.now() - 50 * h }]; IB.read = new Set(['d2']); IB.ready = true; ibDot(); return; }
+  const on = (q, k) => IB.unsub.push(q.limit(100).onSnapshot(sn => { IB[k] = sn.docs.map(d => ({ id:d.id, ...d.data() })); ibChanged(); }, e => console.warn('inbox', k, e.code)));
+  on(db.collection('companion_msgs').where('uids', 'array-contains', u.uid), 'dm');
+}
+async function ibChanged(){
+  const list = ibList(), fresh = list.filter(x => !IB.read.has(x.id) && !IB.seen.has(x.id));
+  // máy mới / đã xoá dữ liệu trình duyệt: hỏi lại máy chủ xem đã đọc chưa (mỗi tin một lần đọc nhỏ, chỉ với tin máy này chưa biết)
+  await Promise.all(fresh.map(async x => { IB.seen.add(x.id); try { const r = await db.collection('companion_msgs').doc(x.id).collection('reads').doc(state.user.uid).get(); if (r.exists) { IB.read.add(x.id); if (r.data().reply) IB.replied[x.id] = r.data().reply; } } catch (e) {} }));
+  store.set(ibReadKey(), [...IB.read].slice(-200));
+  const news = list.filter(x => !IB.read.has(x.id) && fresh.includes(x));
+  if (news.length && (IB.ready || news.some(x => x.kind !== 'info'))) ibAlert(news[0]);
+  IB.ready = true; ibDot();
+  if ($('modal').classList.contains('open') && $('ib-box')) ibRender();
+}
+function ibAlert(m){
+  toast('✉️ ' + t('ib_new') + ': ' + (m.title || ''), 4500);
+  try { if (document.hidden && window.Notification && Notification.permission === 'granted') new Notification(m.title || branding.name, { body:String(m.body || '').slice(0, 140), tag:'ib-' + m.id, icon:'icons/icon-192.png' }); } catch (e) {}
+}
+function ibDot(){
+  const b = $('btn-inbox'); if (!b) return; const n = ibUnread(), any = ibList().length > 0;
+  b.classList.toggle('hidden', !any); const d = $('inbox-dot'); d.textContent = n > 9 ? '9+' : n; d.classList.toggle('hidden', !n);
+  b.setAttribute('aria-label', t('ib_title') + (n ? ' (' + n + ')' : ''));
+}
+const ibKind = k => k === 'urgent' ? `<span class="badge ib-k urgent">${esc(t('ib_k_urgent'))}</span>` : k === 'issue' ? `<span class="badge ib-k issue">${esc(t('ib_k_issue'))}</span>` : `<span class="badge ib-k">${esc(t('ib_k_info'))}</span>`;
+const ibWhen = ts => DT.fromMillis(tsMs(ts)).setZone(userTZ).setLocale(state.lang === 'zh' ? 'zh-CN' : state.lang).toFormat('d LLL, HH:mm');
+function ibRender(){
+  const box = $('ib-box'); if (!box) return; const list = ibList();
+  box.innerHTML = list.length ? list.map(m => { const op = IB.open === m.id, unread = !IB.read.has(m.id), rep = IB.replied[m.id];
+    return `<article class="ib-item${unread ? ' unread' : ''}${op ? ' open' : ''}">
+      <button type="button" class="ib-head" data-act="ibOpen" data-id="${esc(m.id)}" aria-expanded="${op}">${unread ? `<i class="ib-new" aria-label="${esc(t('ib_unread'))}"></i>` : ''}<span class="ib-t"><b>${esc(m.title || '')}</b><span class="small faint">${ibKind(m.kind)} ${esc(ibWhen(m.createdAt))}</span></span>${ic(op ? 'up' : 'down', 'sm')}</button>
+      ${op ? `<div class="ib-body"><p>${esc(m.body || '').replace(/\n/g, '<br>')}</p>
+        ${rep ? `<div class="ib-rep small"><b>${esc(t('ib_you_replied'))}</b> ${esc(rep)}</div>` : `<form class="ib-form" data-form="ibReply" data-id="${esc(m.id)}"><label class="label" for="ib-r-${esc(m.id)}">${esc(t('ib_reply'))}</label><textarea class="textarea" id="ib-r-${esc(m.id)}" maxlength="500" rows="2" placeholder="${esc(t('ib_reply_ph'))}"></textarea><button class="btn primary sm" type="submit">${ic('mail', 'sm')} ${esc(t('ib_send'))}</button></form>`}</div>` : `<p class="ib-prev small muted">${esc(String(m.body || '').slice(0, 110))}${String(m.body || '').length > 110 ? '…' : ''}</p>`}
+    </article>`; }).join('') : `<p class="muted">${esc(t('ib_empty'))}</p>`;
+}
+async function ibMarkRead(id){
+  if (IB.read.has(id)) return; IB.read.add(id); store.set(ibReadKey(), [...IB.read].slice(-200)); ibDot();
+  if (DEMO) return;
+  try { await db.collection('companion_msgs').doc(id).collection('reads').doc(state.user.uid).set({ at:TS(), name:String(displayName() || '').slice(0, 100) }); } catch (e) { if (e.code !== 'permission-denied') console.warn('inbox read', e.code); }   // đã có (đọc trên máy khác) thì rules từ chối ghi lại: không sao
+}
+Object.assign(ACTIONS, {
+  inbox: () => { $('prefs').classList.remove('open'); $('live-rem').classList.remove('open'); openModal(`<h2 class="ib-h">${ic('mail')} ${esc(t('ib_title'))}</h2><p class="small muted">${esc(t('ib_sub'))}</p><div class="ib-list" id="ib-box"></div>`, true); const l = ibList(); if (!IB.open && l[0] && !IB.read.has(l[0].id)) { IB.open = l[0].id; ibMarkRead(l[0].id); } ibRender(); },
+  ibOpen: el => { const id = el.dataset.id; IB.open = IB.open === id ? '' : id; if (IB.open) ibMarkRead(id); ibRender(); }
+});
+FORMS.ibReply = async f => {
+  const id = f.dataset.id, ta = f.querySelector('textarea'), v = (ta.value || '').trim().slice(0, 500), btn = f.querySelector('button'); if (!v) return ta.focus();
+  if (DEMO) { IB.replied[id] = v; ibRender(); return toast(t('ib_sent')); }
+  btn.disabled = true;
+  try { const ref = db.collection('companion_msgs').doc(id).collection('reads').doc(state.user.uid); const r = await ref.get();
+    if (!r.exists) await ref.set({ at:TS(), name:String(displayName() || '').slice(0, 100) });
+    await ref.update({ reply:v, repliedAt:TS() }); IB.replied[id] = v; ibRender(); toast(t('ib_sent'));
+  } catch (e) { console.warn('inbox reply', e.code); toast(t('ib_send_err')); btn.disabled = false; }
+};
 
 function boot(){
   state.booted = true; setTimeout(bellHintShow, 3000);

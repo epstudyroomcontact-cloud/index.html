@@ -326,6 +326,30 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Tin nhắn cho Người đồng hành (admin → khách khi có sự cố / cần liên lạc). Chỉ admin gửi, sửa, xoá.
+    // Người nhận chốt lúc gửi trong danh sách uids: mỗi người chỉ đọc (và liệt kê, với truy vấn uids array-contains <uid của mình>) tin có tên mình.
+    function msgFor(m) { return signedIn() && request.auth.uid in m.uids; }
+    match /companion_msgs/{id} {
+      allow read: if isAdmin() || msgFor(resource.data);
+      allow write: if isAdmin();
+      // Đã đọc / trả lời: người nhận ghi đúng tài liệu của mình (id = uid), giờ máy chủ; trả lời tối đa 500 ký tự. Admin đọc để biết ai đã đọc.
+      // Không sửa được giờ đọc hay tên sau khi tạo; chỉ sửa được câu trả lời. Không xoá được (admin xoá cả tin là xong).
+      match /reads/{uid} {
+        allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow list, delete: if isAdmin();
+        allow create: if signedIn() && request.auth.uid == uid
+          && msgFor(get(/databases/$(database)/documents/companion_msgs/$(id)).data)
+          && request.resource.data.keys().hasOnly(['at', 'name'])
+          && request.resource.data.at == request.time
+          && request.resource.data.name is string && request.resource.data.name.size() <= 100;
+        allow update: if signedIn() && request.auth.uid == uid
+          && msgFor(get(/databases/$(database)/documents/companion_msgs/$(id)).data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply', 'repliedAt'])
+          && request.resource.data.reply is string && request.resource.data.reply.size() > 0 && request.resource.data.reply.size() <= 500
+          && request.resource.data.repliedAt == request.time;
+      }
+    }
+
     // Ưu đãi mốc 60 ngày của Hành trình trăng: mỗi tài khoản chỉ tạo được MỘT lần (tài liệu mang id = uid, người dùng không sửa/xoá được nên không dùng lại).
     // Rules kiểm: đúng số tháng tặng và hạn theo cài đặt của admin (settings/payments), ưu đãi đang bật, và hồ sơ của chính họ đã ghi chuỗi >= 60 ngày.
     // Chuỗi do trình duyệt tự ghi nên không thể chống giả mạo tuyệt đối, vì vậy admin vẫn đối chiếu khoản thanh toán thật khi duyệt (ưu đãi chỉ là tháng tặng thêm và do admin cộng khi duyệt, không tự mở quyền).

@@ -6,7 +6,7 @@
 const A_TABS = [
   ['overview', 'chart', 'Tổng quan'], ['site', 'sliders', 'Giao diện & Menu'], ['schedule', 'calendar', 'Lịch live'], ['blog', 'pen', 'Bài viết'], ['music', 'volume', 'Nhạc'],
   ['products', 'bag', 'Sản phẩm'], ['gear', 'tag', 'Đồ mình dùng'], ['orders', 'box', 'Đơn hàng'], ['coupons', 'tag', 'Mã giảm giá'], ['trials', 'timer', 'Mã dùng thử'], ['content', 'info', 'Nội dung & FAQ'],
-  ['reviews', 'star', 'Đánh giá'], ['payments', 'credit', 'Thanh toán'], ['plan', 'heart', 'Gói Người đồng hành'], ['season', 'star', 'Sự kiện học chung'], ['members', 'users', 'Thành viên'], ['all', 'sliders', 'Bảng tổng hợp']
+  ['reviews', 'star', 'Đánh giá'], ['payments', 'credit', 'Thanh toán'], ['plan', 'heart', 'Gói Người đồng hành'], ['season', 'star', 'Sự kiện học chung'], ['members', 'users', 'Thành viên'], ['messages', 'mail', 'Tin nhắn Người đồng hành'], ['all', 'sliders', 'Bảng tổng hợp']
 ];
 const A = html => { const b = $('admin-body'); if (b) b.innerHTML = html; };
 const fail = e => { if (typeof AS === 'object') AS.pending = null; alert('Lỗi: ' + (e && e.message || e)); };   // lưu lỗi: thẻ vẫn giữ "Chưa lưu"
@@ -52,7 +52,7 @@ const A_GROUPS = [
   ['all', 'sliders', 'Bảng tổng hợp', ['all']],
   ['live', 'calendar', 'Live & Lịch', ['schedule']],
   ['page', 'sliders', 'Trang web & Nội dung', ['site', 'content', 'blog', 'music', 'gear']],
-  ['people', 'users', 'Thành viên & Người đồng hành', ['members', 'plan', 'trials', 'season']],
+  ['people', 'users', 'Thành viên & Người đồng hành', ['members', 'messages', 'plan', 'trials', 'season']],
   ['shop', 'bag', 'Cửa hàng & Thanh toán', ['products', 'orders', 'coupons', 'reviews', 'payments']]
 ];
 /* tên ngắn trong nhóm (tên cũ vẫn tìm được) + một dòng chú thích */
@@ -66,6 +66,7 @@ const A_SUB = {
   music:['Nhạc', 'Gợi ý nhạc cho Phòng tập trung và nhạc mình đang nghe.'],
   gear:['Đồ mình dùng', 'Danh sách đồ mình dùng (link affiliate).'],
   members:['Thành viên & duyệt', 'Duyệt yêu cầu Người đồng hành, gia hạn, danh sách thành viên, đăng ký email.'],
+  messages:['Tin nhắn', 'Gửi tin tới Người đồng hành (tất cả, một nhóm hoặc từng người) khi có sự cố hay cần liên lạc; xem ai đã đọc và đọc trả lời.'],
   plan:['Gói & quyền lợi', 'Giá và link trang Ủng hộ, thanh mục tiêu, khuyến mãi, ưu đãi Hành trình trăng, giới hạn Phòng tập trung, nhóm học.'],
   trials:['Mã dùng thử', 'Tạo mã dùng thử và theo dõi người đã kích hoạt.'],
   season:['Sự kiện học chung', 'Tạo hoặc sửa sự kiện học chung theo mùa.'],
@@ -88,6 +89,7 @@ const A_FIND = [
   ['members', 'Yêu cầu Người đồng hành chờ duyệt', 'duyệt thanh toán companion'], ['members', 'Sắp hết hạn / đã hết hạn', 'gia hạn hết hạn companion'], ['members', 'Thành viên', 'tài khoản người dùng email user'], ['members', 'Đăng ký email nhắc lịch', 'challenge email'],
   ['plan', 'Giá và link thanh toán (trang Ủng hộ)', 'ủng hộ giá momo gói tháng gia hạn support'], ['plan', 'Thanh mục tiêu duy trì web (trang Ủng hộ)', 'mục tiêu goal'], ['plan', 'Khuyến mãi: tặng thêm tháng', 'khuyến mãi promo'],
   ['plan', 'Ưu đãi Hành trình trăng', 'moon 60 ngày điểm danh'], ['plan', 'Giới hạn Phòng tập trung', 'focus giới hạn miễn phí'], ['plan', 'Nhóm học trực tiếp', 'nhóm học group'],
+  ['messages', 'Gửi tin nhắn', 'nhắn tin thông báo sự cố liên lạc companion inbox hộp thư'], ['messages', 'Tin đã gửi', 'đã đọc trả lời tin nhắn'],
   ['trials', 'Tạo mã dùng thử', 'trial'], ['trials', 'Người đã kích hoạt', 'trial gia hạn dừng'], ['season', 'Sự kiện hiện tại', 'sự kiện mùa season mốc chúc mừng'],
   ['products', 'Tất cả sản phẩm', 'cửa hàng shop giá'], ['orders', 'Đơn hàng gần đây', 'paid trạng thái'], ['coupons', 'Tạo mã giảm giá', 'coupon'], ['coupons', 'Các mã hiện có', 'coupon'], ['reviews', 'Đánh giá của khách', 'review sao duyệt'],
   ['payments', 'Chuyển khoản VietQR (khách Việt Nam)', 'ngân hàng số tài khoản qr bank'], ['payments', 'Thanh toán quốc tế (mặc định cho mọi sản phẩm)', 'paypal stripe kofi'],
@@ -344,9 +346,9 @@ PAGES.admin = function(){
   aWatch(); if (AS.tab !== tab) { AS.dirty.clear(); AS.saved = {}; AS.pending = null; AS.open.clear(); AS.tab = tab; } aBar();
   { const g = aGroupOf(tab), last = store.get('a_last', {}) || {}; if (last[g[0]] !== tab) { last[g[0]] = tab; store.set('a_last', last); } }
   checkNewVersion();
-  ({ overview:tabOverview, site:tabSite, schedule:tabSchedule, blog:tabBlog, music:tabMusic, products:tabProducts, gear:tabGear, orders:tabOrders, coupons:tabCoupons, trials:tabTrials, content:tabContent, reviews:tabReviews, payments:tabPayments, plan:tabPlan, season:tabSeason, members:tabMembers, all:tabAll })[tab]();
+  ({ overview:tabOverview, site:tabSite, schedule:tabSchedule, blog:tabBlog, music:tabMusic, products:tabProducts, gear:tabGear, orders:tabOrders, coupons:tabCoupons, trials:tabTrials, content:tabContent, reviews:tabReviews, payments:tabPayments, plan:tabPlan, season:tabSeason, members:tabMembers, messages:tabMessages, all:tabAll })[tab]();
 };
-const reloadTab = () => { const f = ({ overview:tabOverview, site:tabSite, schedule:tabSchedule, blog:tabBlog, music:tabMusic, products:tabProducts, gear:tabGear, orders:tabOrders, coupons:tabCoupons, trials:tabTrials, content:tabContent, reviews:tabReviews, payments:tabPayments, plan:tabPlan, season:tabSeason, members:tabMembers })[route.args[0] || 'overview']; if (f) f(); };
+const reloadTab = () => { const f = ({ overview:tabOverview, site:tabSite, schedule:tabSchedule, blog:tabBlog, music:tabMusic, products:tabProducts, gear:tabGear, orders:tabOrders, coupons:tabCoupons, trials:tabTrials, content:tabContent, reviews:tabReviews, payments:tabPayments, plan:tabPlan, season:tabSeason, members:tabMembers, messages:tabMessages })[route.args[0] || 'overview']; if (f) f(); };
 /* chỉ cần SỐ lượng thì đừng đọc cả tài liệu (hồ sơ người dùng khá nặng): dùng count() nếu bản Firebase có, không thì đọc tối đa 50 và ghi "50+" */
 const countDocs = async col => {
   if (DEMO) return { length:0, more:false };
@@ -1226,7 +1228,7 @@ function membersView(users, signups, comps, reqs, loadingUsers){
   const expCard = expiring.length ? aCard(`Sắp hết hạn / đã hết hạn (${expiring.length})`, expiring.map(c => `<div class="ord-row"><div><b>${esc(c.name || who(c.id))}</b><div class="small muted">${esc((users.find(x => x.id === c.id) || {}).email || c.email || '')}</div><div class="small faint">${c.until < today ? 'Đã hết hạn ngày ' : 'Hết hạn ngày '}${esc(c.until)}</div></div><span class="row"><select class="select" id="rn-${esc(c.id)}" style="width:auto;padding:4px 8px">${[1, 3, 12].map(m => `<option value="${m}">+${m} tháng</option>`).join('')}</select><button class="btn primary sm" data-act="compRenew" data-id="${esc(c.id)}" data-name="${esc(c.name || '')}" data-email="${esc(c.email || (users.find(x => x.id === c.id) || {}).email || '')}">Gia hạn</button><select class="select" id="rl-${esc(c.id)}" style="width:auto;padding:4px 8px" title="Ngôn ngữ tin nhắn nhắc gia hạn" data-change="remindLang">${LANG_LIST.map(([v, n]) => `<option value="${v}" ${v === remindLang() ? 'selected' : ''}>${n}</option>`).join('')}</select><button class="btn secondary sm" data-act="compRemind" data-id="${esc(c.id)}" data-name="${esc(c.name || who(c.id))}" data-until="${esc(c.until)}" title="Sao chép tin nhắn nhắc gia hạn theo ngôn ngữ đã chọn">Nhắc gia hạn</button></span></div>`).join('')) : '';
   A(`${window._memReqErr ? `<div class="limit-box small" style="border-color:var(--danger);margin-bottom:12px">⚠ Chưa tải được danh sách yêu cầu chờ duyệt (có thể đang có khách báo thanh toán mà bạn chưa thấy). <button class="btn primary sm" data-act="memReload">Thử lại</button></div>` : ''}${expCard}${reqs.length ? aCard(`Yêu cầu Người đồng hành chờ duyệt (${reqs.length})`, reqs.map(r => `<div class="ord-row"><div><b>${esc(r.email || r.name || '—')}</b> <span class="badge">${esc(METHOD_VI[r.method] || r.method || '')}</span><div class="small muted">${esc(r.name || '—')}</div>${r.note ? `<div class="small faint">“${esc(r.note)}”</div>` : ''}${r.message ? `<div class="small" style="margin-top:2px">💬 ${esc(r.message)}</div>` : ''}${rewardLine(r)}<div class="small faint">${esc(dateStr(r.createdAt))}${isC(r.id) ? ' · đang là Companion (gia hạn)' : ''}</div></div>
       <span class="row"><select class="select" id="cm-${esc(r.id)}" style="width:auto;padding:4px 8px">${[1, 3, 12].map(m => `<option value="${m}" ${m === (+r.months || 1) ? 'selected' : ''}>+${m} tháng</option>`).join('')}</select><button class="btn primary sm" ${r._rwErr ? 'disabled title="Chưa tải được ưu đãi của khách, bấm Thử lại ở đầu tab"' : ''} data-act="compApprove" data-ts="${tsMs(r.createdAt)}" data-rwm="${rewardMonthsFor(r) || ''}" data-id="${esc(r.id)}" data-name="${esc(r.name || '')}" data-email="${esc(r.email || '')}">Duyệt</button><button class="btn ghost sm" data-act="compReject" data-id="${esc(r.id)}">Từ chối</button></span></div>`).join(''), '') + ('Notification' in window && Notification.permission === 'default' ? '<p style="margin:-4px 0 10px"><button class="btn secondary sm" data-act="enableNotif">Bật thông báo trên trình duyệt khi có yêu cầu mới</button></p>' : '') + '<p class="hint" style="margin:-4px 0 14px">Kiểm tra khoản thanh toán trong Ko-fi / ngân hàng / PayPal rồi bấm <b>Duyệt</b>: tài khoản đó thành Companion, mở Planner ngay (không cần tải lại trang) và tên hiện ở mục cảm ơn. Nếu không thấy tiền, bấm <b>Từ chối</b> — họ sẽ thấy thông báo và có thể gửi lại.</p>' : ''}<div class="grid g2">${aCard(`Thành viên (${users.length}${MEM.done ? '' : '+'})`, users.length ? users.map(u => { const bd = rewardBadge(u.moon, (MEM.rw || {})[u.id]); return `<div class="ord-row"><div><b>${esc(u.displayName || '—')}</b> ${isC(u.id) ? `<span class="badge">${ic('heart', 'sm')} Đồng hành</span>` : ''}<div class="small muted">${esc(u.email || '')}</div><div class="small faint">${moonLine(u.moon)}</div>${bd ? `<div class="small" style="margin-top:2px">${bd}</div>` : ''}</div>
-        <span class="stack" style="gap:6px;align-items:flex-end"><label class="row small" style="font-weight:700"><input type="checkbox" data-change="companion" data-id="${esc(u.id)}" data-name="${esc(u.displayName || u.email || '')}" data-email="${esc(u.email || '')}" ${isC(u.id) ? 'checked' : ''}> Người đồng hành</label>${isC(u.id) ? `<label class="small faint">Đến ngày <input class="input" type="date" style="width:150px;padding:4px 8px" data-change="compUntil" data-id="${esc(u.id)}" value="${esc((comps.find(c => c.id === u.id) || {}).until || '')}"></label>
+        <span class="stack" style="gap:6px;align-items:flex-end"><label class="row small" style="font-weight:700"><input type="checkbox" data-change="companion" data-id="${esc(u.id)}" data-name="${esc(u.displayName || u.email || '')}" data-email="${esc(u.email || '')}" ${isC(u.id) ? 'checked' : ''}> Người đồng hành</label>${isC(u.id) ? `<button class="btn ghost sm" data-act="msgTo" data-id="${esc(u.id)}">${ic('mail', 'sm')} Nhắn tin</button>` : ''}${isC(u.id) ? `<label class="small faint">Đến ngày <input class="input" type="date" style="width:150px;padding:4px 8px" data-change="compUntil" data-id="${esc(u.id)}" value="${esc((comps.find(c => c.id === u.id) || {}).until || '')}"></label>
           <label class="row small" style="font-weight:700"><input type="checkbox" data-change="supShow" data-id="${esc(u.id)}" data-since="${esc(sinceISO((comps.find(c => c.id === u.id) || {}).since))}" data-name="${esc(u.displayName || '')}" data-until="${esc((comps.find(c => c.id === u.id) || {}).until || '')}" ${supItem(u.id) ? 'checked' : ''}> Hiện tên ở mục cảm ơn</label>${supItem(u.id) ? `<label class="small faint">Tên hiện <input class="input" style="width:150px;padding:4px 8px" maxlength="40" data-change="supName" data-id="${esc(u.id)}" value="${esc(supItem(u.id).name || '')}"></label>` : ''}` : ''}</span></div>`; }).join('') + (MEM.done ? '' : '<p class="small faint" style="margin-top:8px">Mới hiện ' + users.length + ' người đầu tiên, bấm “Tải thêm” hoặc tìm theo email.</p>') : (loadingUsers ? '<p class="muted">Đang tải danh sách thành viên…</p>' : '<p class="muted">Chưa có.</p>'), `<div class="row" style="flex-wrap:wrap"><input class="input" id="mem-q" placeholder="Tìm theo email đầy đủ" style="width:210px;padding:6px 10px"><button class="btn secondary sm" data-act="memFind">Tìm</button>${MEM.done ? '' : '<button class="btn secondary sm" data-act="memMore">Tải thêm</button>'}<button class="btn ghost sm" data-act="memReload">Tải lại</button></div>`)}
     ${aCard(`Đăng ký email nhắc lịch (${signups.length})`, signups.length ? signups.map(s => `<div class="ord-row"><div><b>${esc(s.codename || '')}</b><div class="small muted">${esc(s.email || '')}</div></div><span class="small faint">${esc(dateStr(s.timestamp))}</span></div>`).join('') : '<p class="muted">Chưa có.</p>', `<button class="btn secondary sm" data-act="copyEmails">Sao chép email</button>`)}</div>
     <p class="hint mt">"Người đồng hành" là những người ủng hộ hằng tháng của bạn. Khi bạn <b>tích</b> một người (bạn thấy họ đăng ký trên Ko-fi / PayPal / chuyển khoản), tên họ tự hiện ở <b>mục cảm ơn</b> trên trang chủ và trang Ủng hộ. Bỏ tích ô "Hiện tên ở mục cảm ơn" nếu họ muốn ẩn danh, và sửa ô "Tên hiện" nếu họ muốn dùng biệt danh. Đến ngày hết hạn thì tên tự ẩn. Chỉ tên hiện công khai, không hiện email.</p>`);
@@ -1256,6 +1258,91 @@ CHANGES.companion = async el => {
     ok(el.checked ? 'Đã đánh dấu người đồng hành (hết hạn sau 31 ngày — có thể sửa ngày)' : 'Đã bỏ đánh dấu'); tabMembers();
   } catch (e) { fail(e); el.checked = !el.checked; }
 };
+
+/* ---------------- Tin nhắn cho Người đồng hành ----------------
+   companion_msgs/<id> = { title, body, kind:'info'|'issue'|'urgent', uids:[uid…], grp:'active'|'all'|'expiring'|'pick', n, createdAt }
+   Người nhận được chốt lúc bấm Gửi (uids): người mới trở thành Người đồng hành sau đó không thấy tin cũ.
+   companion_msgs/<id>/reads/<uid> = { at, name, reply?, repliedAt? }: khách tự ghi khi mở tin / trả lời. Khách thấy tin ở nút phong bì trên thanh trên (core.js → IB). */
+const AM = { grp:'active', pick:new Set(), q:'', kind:'info', open:'', reads:{} };
+const AM_GRP = [['active', 'Người đồng hành còn hạn'], ['all', 'Tất cả (cả người đã hết hạn)'], ['expiring', 'Sắp hết hạn (7 ngày) / đã hết hạn'], ['pick', 'Chọn từng người']];
+const AM_KIND = [['info', 'Thông báo'], ['issue', 'Sự cố'], ['urgent', 'Khẩn']];
+const amComps = () => window._amComps || [];
+function amTargets(){
+  const today = DT.now().toISODate(), soon = DT.now().plus({ days:7 }).toISODate(), c = amComps();
+  if (AM.grp === 'all') return c;
+  if (AM.grp === 'expiring') return c.filter(x => x.until && x.until <= soon);
+  if (AM.grp === 'pick') return c.filter(x => AM.pick.has(x.id));
+  return c.filter(x => !x.until || x.until >= today);
+}
+const amName = c => c.name || c.email || c.id;
+const amCount = () => { const n = amTargets().length, el = $('am-n'); if (el) el.textContent = n ? `Sẽ gửi tới ${n} người` : 'Chưa có người nhận'; };
+function amPickRows(){
+  const q = aNorm(AM.q), today = DT.now().toISODate();
+  const list = amComps().filter(c => !q || aNorm(amName(c) + ' ' + (c.email || '')).includes(q)).sort((a, b) => aNorm(amName(a)).localeCompare(aNorm(amName(b))));
+  return list.length ? list.map(c => `<label class="small"><input type="checkbox" data-change="amPick" data-id="${esc(c.id)}" ${AM.pick.has(c.id) ? 'checked' : ''}><span style="flex:1;min-width:0"><b>${esc(amName(c))}</b>${c.email && c.email !== c.name ? ` <span class="faint">${esc(c.email)}</span>` : ''}</span><span class="faint">${c.until ? (c.until < today ? 'hết hạn ' : 'đến ') + esc(c.until) : 'không hạn'}</span></label>`).join('') : '<p class="small muted">Không thấy ai.</p>';
+}
+async function tabMessages(){
+  A('<p class="muted">Đang tải…</p>'); let comps = [], msgs = [];
+  if (DEMO) { comps = [{ id:'u1', name:'Linh', email:'linh@mail.com', until:DT.now().plus({ days:20 }).toISODate() }, { id:'u2', name:'Daniel', email:'d@mail.com', until:DT.now().plus({ days:3 }).toISODate() }, { id:'u3', name:'Mai', email:'mai@mail.com', until:DT.now().minus({ days:5 }).toISODate() }];
+    msgs = window._amDemo || (window._amDemo = [{ id:'m1', kind:'urgent', title:'Bảo trì Planner tối nay', body:'Từ 22:00 đến 22:30 Planner tạm dừng để nâng cấp.', uids:['u1', 'u2'], grp:'active', n:2, createdAt:Date.now() - 2 * 36e5 }]); }
+  else try { [comps, msgs] = await Promise.all([withTimeout(getAll('companions', null, 500), 15000, 'Danh sách Người đồng hành'), withTimeout(getAll('companion_msgs', 'createdAt', 50), 15000, 'Tin đã gửi')]); } catch (e) { return A(loadError(e, 'amReload')); }
+  window._amComps = comps; window._amMsgs = msgs;
+  const form = aCard('Gửi tin nhắn', `<p class="small muted">Tin hiện trong web của người nhận: nút phong bì ✉️ trên thanh trên có chấm đỏ, mở web là có dòng báo. Họ bấm vào để đọc (bạn thấy ai đã đọc) và có thể trả lời ngay dưới tin. Không gửi email ra ngoài.</p>
+    <div class="field"><label class="label">Gửi tới</label><div class="am-grp">${AM_GRP.map(([k, l]) => `<label class="small"><input type="radio" name="am-grp" data-change="amGrp" value="${k}" ${AM.grp === k ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>
+      ${AM.grp === 'pick' ? `<input class="input" id="am-q" placeholder="Tìm theo tên hoặc email" value="${esc(AM.q)}" autocomplete="off"><div class="am-pick" id="am-pick">${amPickRows()}</div>` : ''}
+      <div class="hint" id="am-n"></div></div>
+    <div class="f3">${selectF('Loại tin', 'am-kind', AM_KIND, AM.kind)}</div>
+    ${fld('Tiêu đề', 'am-title', '', 'maxlength="100" placeholder="Ví dụ: Planner tạm dừng 30 phút tối nay"')}
+    ${area('Nội dung', 'am-body', '', 5)}<div class="hint">Tối đa 1000 ký tự. Tin hiện đúng như bạn viết (không tự dịch), nên nếu có khách nước ngoài bạn có thể viết cả tiếng Việt và tiếng Anh.</div>
+    <div class="row mt"><button class="btn primary" data-act="amSend">${ic('mail', 'sm')} Gửi tin</button></div>`);
+  A(form + '<div id="am-list"></div>'); amCount(); amList();
+  const q = $('am-q'); if (q) q.addEventListener('input', () => { AM.q = q.value; $('am-pick').innerHTML = amPickRows(); });
+}
+function amList(){
+  const box = $('am-list'); if (!box) return; const msgs = window._amMsgs || [];
+  const kindB = k => k === 'urgent' ? '<span class="badge danger">Khẩn</span>' : k === 'issue' ? '<span class="badge warn">Sự cố</span>' : '<span class="badge">Thông báo</span>';
+  const list = aCard(`Tin đã gửi (${msgs.length})`, msgs.length ? msgs.map(m => { const r = AM.reads[m.id];
+    return `<div class="ord-row" style="flex-wrap:wrap"><div style="flex:1;min-width:220px"><b>${esc(m.title || '')}</b> ${kindB(m.kind)}<div class="small muted">${esc(dateStr(m.createdAt))} · gửi tới ${+m.n || (m.uids || []).length} người${m.grp ? ' (' + esc((AM_GRP.find(g => g[0] === m.grp) || ['', ''])[1].toLowerCase()) + ')' : ''}${r ? ` · <b>${r.list.length}</b> đã đọc${r.list.filter(x => x.reply).length ? ` · <b>${r.list.filter(x => x.reply).length}</b> trả lời` : ''}` : ''}</div><div class="small faint" style="white-space:pre-wrap;overflow-wrap:anywhere">${esc(String(m.body || '').slice(0, 160))}${String(m.body || '').length > 160 ? '…' : ''}</div></div>
+      <span class="row"><button class="btn secondary sm" data-act="amReads" data-id="${esc(m.id)}">${AM.open === m.id ? 'Ẩn' : 'Ai đã đọc / trả lời'}</button><button class="btn danger sm" data-act="amDel" data-id="${esc(m.id)}">Xoá</button></span>
+      ${AM.open === m.id ? `<div class="am-reads" style="flex-basis:100%">${r ? amReadsHTML(m, r.list) : '<p class="small muted">Đang tải…</p>'}</div>` : ''}</div>`; }).join('') : '<p class="muted">Chưa gửi tin nào.</p>',
+    '<span class="small faint">Xoá tin: người nhận không còn thấy tin đó nữa.</span>');
+  box.innerHTML = list;
+}
+function amReadsHTML(m, reads){
+  const who = id => { const c = amComps().find(x => x.id === id); return c ? amName(c) : id; }, got = new Set(reads.map(x => x.id)), not = (m.uids || []).filter(id => !got.has(id));
+  return `${reads.sort((a, b) => tsMs(b.repliedAt || b.at) - tsMs(a.repliedAt || a.at)).map(x => `<div class="ord-row"><div><b>${esc(x.name || who(x.id))}</b> <span class="small faint">đọc lúc ${esc(dateStr(x.at))}</span>${x.reply ? `<div class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px">💬 ${esc(x.reply)} <span class="faint">(${esc(dateStr(x.repliedAt))})</span></div>` : ''}</div></div>`).join('')}
+    ${not.length ? `<p class="small muted mt-s">Chưa đọc (${not.length}): ${not.map(id => esc(who(id))).join(', ')}</p>` : reads.length ? '<p class="small muted mt-s">Mọi người đã đọc ✔</p>' : ''}`;
+}
+CHANGES.amGrp = el => { AM.grp = el.value; AM.kind = val('am-kind') || AM.kind; const t0 = val('am-title'), b0 = ($('am-body') || {}).value || ''; tabMessages().then(() => { if ($('am-title')) $('am-title').value = t0; if ($('am-body')) $('am-body').value = b0; }); };
+CHANGES.amPick = el => { if (el.checked) AM.pick.add(el.dataset.id); else AM.pick.delete(el.dataset.id); amCount(); };
+Object.assign(ACTIONS, {
+  amReload: () => tabMessages(),
+  msgTo: el => { AM.grp = 'pick'; AM.pick = new Set([el.dataset.id]); AM.q = ''; location.hash = '#/admin/messages'; },
+  amSend: async el => {
+    const title = val('am-title').slice(0, 100), body = (($('am-body') || {}).value || '').trim().slice(0, 1000), kind = val('am-kind') || 'info', uids = [...new Set(amTargets().map(c => c.id))];
+    if (!title || !body) return toast('Nhập tiêu đề và nội dung');
+    if (!uids.length) return toast('Chưa có người nhận');
+    if (uids.length > 900) return alert('Một tin gửi tối đa 900 người. Hãy chọn nhóm nhỏ hơn.');
+    if (!confirm(`Gửi "${title}" tới ${uids.length} người?`)) return;
+    const m = { title, body, kind, uids, grp:AM.grp, n:uids.length, createdAt:TS() };
+    el.disabled = true;
+    try {
+      if (DEMO) window._amDemo.unshift({ ...m, id:'m' + Date.now(), createdAt:Date.now() }); else await db.collection('companion_msgs').add(m);
+      AM.kind = 'info'; if (AM.grp === 'pick') AM.pick.clear(); ok(`Đã gửi tới ${uids.length} người ✔`); tabMessages();
+    } catch (e) { el.disabled = false; fail(e); }
+  },
+  amReads: async el => {
+    const id = el.dataset.id; AM.open = AM.open === id ? '' : id; amList();
+    if (!AM.open) return;
+    try { const list = DEMO ? [{ id:'u1', name:'Linh', at:Date.now() - 36e5, reply:'Mình biết rồi, cảm ơn bạn!', repliedAt:Date.now() - 3e6 }] : (await withTimeout(db.collection('companion_msgs').doc(id).collection('reads').limit(1000).get(), 15000, 'Danh sách đã đọc')).docs.map(d => ({ id:d.id, ...d.data() }));
+      AM.reads[id] = { list }; } catch (e) { AM.open = ''; fail(e); }
+    amList();
+  },
+  amDel: async el => {
+    if (!confirm('Xoá tin này? Người nhận sẽ không còn thấy tin.')) return;
+    try { if (DEMO) window._amDemo = window._amDemo.filter(x => x.id !== el.dataset.id); else await db.collection('companion_msgs').doc(el.dataset.id).delete(); window._amMsgs = (window._amMsgs || []).filter(x => x.id !== el.dataset.id); if (DEMO) window._amMsgs = window._amDemo; ok('Đã xoá tin'); amList(); } catch (e) { fail(e); }
+  }
+});
 
 /* =========================================================
    ACTIONS

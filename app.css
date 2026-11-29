@@ -1641,3 +1641,30 @@ p.px-sug{display:block}.px-miss{background:rgba(var(--accent-rgb),.14)}.px-miss 
 .pl-b.px-ghost{padding-left:7px;padding-right:22px}.pl-b.px-ghost .px-gp{display:none}
 .pl-b.px-ghost .px-gx{width:18px;height:18px;top:3px;right:3px}
 @media(pointer:coarse){.pl-b.px-ghost .px-gx{width:24px;height:24px}.pl-b.px-ghost{padding-right:28px}}
+
+/* Hộp thư Người đồng hành (core.js → IB) */
+.ib-h{display:flex;align-items:center;gap:8px;margin:0 36px 4px 0}
+.ib-list{display:flex;flex-direction:column;gap:10px;margin-top:12px;max-height:min(62vh,560px);overflow:auto;overscroll-behavior:contain;padding-right:2px}
+.ib-item{border:1px solid var(--line);border-radius:14px;background:var(--surface2);overflow:hidden}
+.ib-item.unread{border-color:var(--accent)}
+.ib-head{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:12px 14px;cursor:pointer;min-height:48px}
+.ib-head:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:14px}
+.ib-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ib-t b{overflow-wrap:anywhere}
+.ib-t .small{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ib-new{flex:none;width:9px;height:9px;border-radius:50%;background:var(--accent)}
+.ib-k.urgent{background:rgba(217,69,63,.14);color:var(--danger)}
+.ib-k.issue{background:rgba(245,176,107,.2);color:#b86a14}
+.ib-prev{margin:-4px 14px 12px;overflow-wrap:anywhere}
+.ib-body{padding:0 14px 14px}
+.ib-body p{margin:0 0 12px;line-height:1.55;overflow-wrap:anywhere}
+.ib-form{display:flex;flex-direction:column;gap:6px}
+.ib-form .btn{align-self:flex-end}
+.ib-rep{padding:8px 10px;border-radius:10px;background:var(--accent-soft);overflow-wrap:anywhere}
+/* admin: soạn tin và danh sách đã gửi */
+.am-pick{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:6px 10px;margin-top:6px}
+.am-pick label{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.am-pick label:last-child{border-bottom:0}
+.am-grp{display:flex;flex-wrap:wrap;gap:8px 16px;margin:6px 0}
+.am-grp label{display:flex;align-items:center;gap:6px;font-weight:700}
+.am-reads .ord-row{align-items:flex-start}

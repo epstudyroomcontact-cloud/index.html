@@ -666,6 +666,14 @@ Làm một lần, sau đó mỗi buổi chỉ cần bấm Start Streaming trong 
 - **Tiết kiệm Firebase:** không ghi gì trong lúc kéo. Thả trong tuần đang mở thì gộp vào lần lưu sẵn có (nhiều lần thả trong nửa giây = 1 lần ghi). Thả sang tuần khác ở lịch tháng: 1 lần ghi gộp (batch) cho cả hai tuần. Lịch tháng đọc mỗi tuần 1 lần và dùng chung với thống kê tháng. Vẫn là `users/<uid>/planner/<tuần>` nên **không cần dán lại `firestore.rules`**.
 - Xem thử: `?demo=1&as=admin#/planner`. Chữ đủ 8 ngôn ngữ: en/vi cuối `planner.js` (tìm `pl_dnd_hint`), 6 ngôn ngữ còn lại trong `planner-i18n.js` (`X7`). Phiên bản file v=248.
 
+### 22.ba. Gửi tin nhắn cho Người đồng hành (CẦN dán lại `firestore.rules`)
+- **Admin → Thành viên & Người đồng hành → Tin nhắn.** Chọn người nhận: **còn hạn**, **tất cả** (kể cả đã hết hạn), **sắp hết hạn 7 ngày / đã hết hạn**, hoặc **chọn từng người** (có ô tìm theo tên/email). Ở tab Thành viên, cạnh mỗi Người đồng hành có nút **"Nhắn tin"** mở sẵn form cho đúng người đó.
+- Chọn loại tin (**Thông báo / Sự cố / Khẩn**), viết tiêu đề và nội dung (tối đa 1000 ký tự), bấm **Gửi tin**. Tin hiện đúng như bạn viết, không tự dịch.
+- Người nhận thấy nút **phong bì ✉️** trên thanh trên (có số tin chưa đọc) và một dòng báo khi mở web. Bấm vào để đọc; tin được đánh dấu đã đọc. Họ có thể **trả lời** ngay dưới tin (tối đa 500 ký tự). Khách không có tin nào thì không thấy nút này.
+- Ở danh sách **Tin đã gửi**, bấm **"Ai đã đọc / trả lời"** để xem ai đã đọc, lúc nào, câu trả lời của họ và ai chưa đọc. **Xoá** tin thì người nhận không còn thấy nữa.
+- Không gửi email ra ngoài, không cần cài thêm gì. Người nhận được chốt lúc bấm Gửi: ai trở thành Người đồng hành sau đó không thấy tin cũ.
+- Firebase: `companion_msgs/<id>` (chỉ admin ghi; mỗi người chỉ đọc được tin có uid của mình trong `uids`) và `companion_msgs/<id>/reads/<uid>` (người nhận tự ghi lúc đọc và lúc trả lời; admin đọc). **Phải dán lại `firestore.rules`** (PHẦN 2.3), chưa dán thì khách không thấy tin và admin gửi báo lỗi. Đủ 8 ngôn ngữ. Xem thử: `?demo=1&as=user` (bấm phong bì) và `?demo=1&as=admin#/admin/messages`. Tăng phiên bản file lên v=252.
+
 ### 22.az. Buổi ôn gợi ý hiện mờ ngay trên lịch tuần (KHÔNG cần dán luật mới)
 - Các buổi ôn gợi ý của tuần này giờ **hiện mờ (viền nét đứt) ngay trong lưới Kế hoạch tuần**, vào **giờ trống** của người dùng, né các việc đã có. Trên điện thoại chúng nằm trong danh sách của từng ngày.
 - **Bấm vào một buổi mờ** để thêm đúng buổi đó (đúng giờ đang hiện) vào Planner. Thêm rồi thì nó là việc thường: kéo thả, đổi thời lượng, sửa, xoá như mọi việc. **Bấm ×** để bỏ buổi gợi ý đó. Không có gì tự được thêm.
