@@ -1235,7 +1235,11 @@ window.addEventListener('hashchange', () => { document.body.classList.remove('na
 const IB_DAYS = 30;   // thông báo cũ hơn số ngày này không tải nữa (tiết kiệm lượt đọc)
 const IB = { dm:[], read:new Set(), unsub:[], key:'', ready:false, seen:new Set(), open:'', chat:null, chatReady:false, msgs:[], msgUnsub:null, tab:'', sentAt:0, draft:'' };
 const ibHasComp = () => !!(state.companion || state.companionUntil || state.companionSince);
-const ibCanChat = () => ibHasComp() || !!(IB.chat && IB.chat.aAt);
+const ibVerified = () => !!(state.user && state.user.emailVerified);
+const ibBlocked = () => !!(IB.chat && IB.chat.blocked);
+const ibCanChat = () => !ibBlocked() && (ibHasComp() || ibVerified() || !!(IB.chat && IB.chat.aAt));   // ai cũng nhắn được, người chưa là Người đồng hành cần xác minh email (chống tạo tài khoản ảo để spam)
+const ibCap = () => ibHasComp() ? 30 : 10;                                            // số tin tối đa mỗi 24 giờ (khớp firestore.rules)
+const ibChatFlag = () => 'ibchat_' + (state.user ? state.user.uid : '');               // máy này biết tài khoản đã có cuộc trò chuyện: mở web thì nghe trả lời của admin
 const ibList = () => IB.dm.slice().sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)).slice(0, 50);
 const ibNewsUnread = () => ibList().filter(x => !IB.read.has(x.id)).length;
 const ibChatUnread = () => (IB.chat && +IB.chat.unreadU) || 0;
@@ -1244,10 +1248,10 @@ const ibChatRef = () => db.collection('chats').doc(state.user.uid);
 /* Tin tự động (admin đặt ở settings/chat = { autoOn, auto:{ vi, en, … }, autoList:[mọi bản dịch] }): gửi kèm tin ĐẦU TIÊN trong ngày (giờ Việt Nam) của khách. Cùng giờ với tin khách nên xếp sau tin khách. */
 const chatSort = l => l.sort((a, b) => (tsMs(a.at) - tsMs(b.at)) || ((a.by === 'auto') - (b.by === 'auto')));
 const vnDayOf = ms => DT.fromMillis(ms).setZone('Asia/Ho_Chi_Minh').toISODate();
-function ibStop(){ IB.unsub.forEach(f => { try { f(); } catch (e) {} }); IB.unsub = []; ibMsgStop(); IB.dm = []; IB.ready = false; IB.key = ''; IB.seen = new Set(); IB.chat = null; IB.chatReady = false; IB.msgs = []; ibDot(); }
+function ibStop(){ IB.unsub.forEach(f => { try { f(); } catch (e) {} }); IB.unsub = []; ibMsgStop(); IB.dm = []; IB.ready = false; IB.key = ''; IB.seen = new Set(); IB.chat = null; IB.chatReady = false; IB.chatOn = false; IB.msgs = []; ibDot(); }
 function ibMsgStop(){ if (IB.msgUnsub) { try { IB.msgUnsub(); } catch (e) {} IB.msgUnsub = null; } }
 function ibStart(){
-  const u = state.user, key = u && !state.isAdmin && (ibHasComp() || DEMO) ? u.uid : '';   // tiết kiệm lượt đọc: chỉ Người đồng hành mới nghe hộp thư (admin chỉ nhắn / gửi thông báo cho Người đồng hành)
+  const u = state.user, key = u && !state.isAdmin ? u.uid + '|' + ibHasComp() : '';
   if (key === IB.key) return; ibStop(); IB.key = key; if (!key) return;
   IB.read = new Set(store.get(ibReadKey(), []));
   if (DEMO) { const h = 36e5; IB.dm = [{ id:'d1', kind:'urgent', title:'Bảo trì Planner tối nay', body:'Chào bạn, từ 22:00 đến 22:30 (giờ Việt Nam) Planner sẽ tạm dừng để nâng cấp. Dữ liệu của bạn vẫn an toàn, bạn không cần làm gì thêm nhé.', createdAt:Date.now() - 2 * h },
@@ -1255,18 +1259,26 @@ function ibStart(){
     IB.chat = { unreadU:1, aAt:Date.now() - h, dayN:2, dayStart:Date.now() - 3 * h, uAt:Date.now() - 3 * h };
     IB.msgs = [{ id:'c1', by:'u', text:'Chào bạn, Planner của mình hôm qua không lưu được việc mới, bạn xem giúp mình với.', at:Date.now() - 3 * h }, { id:'c2', by:'a', text:'Chào bạn, mình đã sửa lỗi đó rồi. Bạn tải lại trang và thử lại giúp mình nhé!', at:Date.now() - h }];
     IB.ready = IB.chatReady = true; ibDot(); return; }
+  // Tiết kiệm lượt đọc: khách thường chưa từng nhắn thì KHÔNG đọc gì lúc mở web (chỉ đọc khi bấm phong bì); đã nhắn rồi thì chỉ nghe 1 tài liệu hội thoại.
+  // Thông báo chỉ gửi cho Người đồng hành nên chỉ Người đồng hành mới nghe.
+  if (!ibHasComp()) { if (store.get(ibChatFlag(), 0)) ibChatListen(); ibDot(); return; }
   // Thông báo: chỉ tải 30 ngày gần nhất, tối đa 30 tin (mỗi tin = 1 lượt đọc mỗi lần mở web). Cần chỉ mục uids + createdAt (SETUP.md 22.bb);
   // chưa tạo chỉ mục thì Firebase báo failed-precondition → tạm dùng cách cũ (không lọc ngày) để khách vẫn thấy tin.
   const nq = db.collection('companion_msgs').where('uids', 'array-contains', u.uid), onNews = sn => { IB.dm = sn.docs.map(d => ({ id:d.id, ...d.data() })); ibChanged(); };
   const unN = nq.where('createdAt', '>=', new Date(Date.now() - IB_DAYS * 864e5)).orderBy('createdAt', 'desc').limit(30).onSnapshot(onNews, e => {
     console.warn('inbox', e.code); if (e.code === 'failed-precondition' && IB.key === key) IB.unsub.push(nq.limit(30).onSnapshot(sn => { onNews({ docs:sn.docs.filter(d => tsMs(d.data().createdAt) > Date.now() - IB_DAYS * 864e5) }); }, er => console.warn('inbox', er.code)));
   }); IB.unsub.push(unN);
+  ibChatListen();
+}
+function ibChatListen(){
+  if (IB.chatOn || DEMO || !state.user || state.isAdmin) return; IB.chatOn = true;
   IB.unsub.push(ibChatRef().onSnapshot(d => {
     const before = ibChatUnread(), first = !IB.chatReady; IB.chat = d.exists ? d.data({ serverTimestamps:'estimate' }) : null; IB.chatReady = true;
     const n = ibChatUnread(); if (n > (first ? 0 : before) && !ibChatVisible()) ibAlert(t('ib_new_reply'), IB.chat.lastText || '', 'ib-chat');
     if (n && ibChatVisible()) ibChatSeen();
+    if (d.exists) store.set(ibChatFlag(), 1);
     ibDot(); if ($('ib-box')) ibRender();
-  }, e => console.warn('chat', e.code)));
+  }, e => { console.warn('chat', e.code); IB.chatOn = false; }));
 }
 async function ibChanged(){
   const list = ibList(), fresh = list.filter(x => !IB.read.has(x.id) && !IB.seen.has(x.id));
@@ -1285,7 +1297,7 @@ function ibAlert(title, body, tag){
 function ibDot(){
   const b = $('btn-inbox'); if (!b) return;
   if (state.isAdmin) { const n = +state.chatUnread || 0, d = $('inbox-dot'); b.classList.remove('hidden'); d.textContent = n > 9 ? '9+' : n; d.classList.toggle('hidden', !n); b.title = 'Hộp thư khách'; b.setAttribute('aria-label', 'Hộp thư khách' + (n ? ' (' + n + ' chưa đọc)' : '')); return; }   // admin: nút phong bì mở thẳng Hộp thư khách, số = khách có tin chưa đọc (admin.js → adminWatchChats)
-  const n = ibNewsUnread() + ibChatUnread(), any = ibList().length > 0 || ibCanChat() || !!IB.chat;
+  const n = ibNewsUnread() + ibChatUnread(), any = true;   // mọi tài khoản đã đăng nhập đều thấy nút (hiện nút không tốn lượt đọc)
   b.classList.toggle('hidden', !any || !state.user); const d = $('inbox-dot'); d.textContent = n > 9 ? '9+' : n; d.classList.toggle('hidden', !n);
   b.setAttribute('aria-label', t('ib_title') + (n ? ' (' + n + ')' : ''));
 }
@@ -1313,17 +1325,17 @@ function ibChatHTML(){
   const name = esc(branding.name || 'Ép Study Room');
   const log = IB.msgs.length ? IB.msgs.map(m => `<div class="ib-msg ${m.by === 'u' ? 'me' : 'them'}"><div class="ib-bub">${m.by !== 'u' ? `<b class="ib-from">${name}${m.by === 'auto' ? ` · <span class="ib-auto">${esc(t('ib_auto'))}</span>` : ''}</b>` : ''}${esc(m.text || '').replace(/\n/g, '<br>')}</div><span class="ib-at faint">${esc(ibWhen(m.at))}</span></div>`).join('')
     : `<p class="small muted ib-empty-chat">${esc(t('ib_chat_empty'))}</p>`;
-  return `<div class="ib-log" id="ib-log">${log}</div>${ibCanChat() ? `<form class="ib-send" data-form="ibChat"><label class="sr-only" for="ib-chat-t">${esc(t('ib_chat_ph'))}</label><textarea class="textarea" id="ib-chat-t" maxlength="1000" rows="2" placeholder="${esc(t('ib_chat_ph'))}">${esc(IB.draft)}</textarea><button class="btn primary" type="submit" aria-label="${esc(t('ib_send'))}">${ic('arrow', 'sm')} <span>${esc(t('ib_send'))}</span></button></form><p class="small faint ib-hint">${esc(t('ib_chat_hint'))}</p>` : ''}`;
+  return `<div class="ib-log" id="ib-log">${log}</div>${ibCanChat() ? `<form class="ib-send" data-form="ibChat"><label class="sr-only" for="ib-chat-t">${esc(t('ib_chat_ph'))}</label><textarea class="textarea" id="ib-chat-t" maxlength="1000" rows="2" placeholder="${esc(t('ib_chat_ph'))}">${esc(IB.draft)}</textarea><button class="btn primary" type="submit" aria-label="${esc(t('ib_send'))}">${ic('arrow', 'sm')} <span>${esc(t('ib_send'))}</span></button></form><p class="small faint ib-hint">${esc(t('ib_chat_hint'))}</p>` : ibBlocked() ? `<div class="limit-box small mt-s">${esc(t('ib_blocked'))}</div>` : `<div class="limit-box small mt-s">${esc(t('ib_verify'))} <button type="button" class="btn secondary sm" data-act="resendVerify">${ic('mail', 'sm')} ${esc(t('ib_verify_btn'))}</button></div>`}`;
 }
 function ibRender(){
   const box = $('ib-box'); if (!box) return;
   const ta = $('ib-chat-t'); if (ta) IB.draft = ta.value; const hadFocus = ta && document.activeElement === ta;
-  const showChat = ibCanChat() || IB.msgs.length, showNews = ibList().length > 0;
+  const showChat = ibCanChat() || IB.msgs.length || ibBlocked(), showNews = ibList().length > 0;
   if (!IB.tab || (IB.tab === 'chat' && !showChat) || (IB.tab === 'news' && !showNews)) IB.tab = showNews && (ibNewsUnread() || !showChat) ? 'news' : 'chat';
   const cn = ibChatUnread(), nn = ibNewsUnread(), tabB = (k, label, n) => `<button type="button" role="tab" class="ib-tab${IB.tab === k ? ' on' : ''}" data-act="ibTab" data-tab="${k}" aria-selected="${IB.tab === k}">${esc(label)}${n ? `<span class="ib-n">${n}</span>` : ''}</button>`;
   box.innerHTML = `${showChat && showNews ? `<div class="ib-tabs" role="tablist">${tabB('chat', t('ib_tab_chat'), cn)}${tabB('news', t('ib_tab_news'), nn)}</div>` : ''}
     <div class="ib-pane">${IB.tab === 'chat' ? ibChatHTML() : `<div class="ib-list">${ibNewsHTML()}</div>`}</div>`;
-  if (IB.tab === 'chat') { ibMsgStart(); if (cn) ibChatSeen(); const lg = $('ib-log'); if (lg) lg.scrollTop = lg.scrollHeight; const t2 = $('ib-chat-t'); if (t2 && hadFocus) { t2.focus(); t2.setSelectionRange(t2.value.length, t2.value.length); } }
+  if (IB.tab === 'chat') { if (IB.chat || DEMO) ibMsgStart(); /* chưa có cuộc trò chuyện thì không đọc tin */ if (cn) ibChatSeen(); const lg = $('ib-log'); if (lg) lg.scrollTop = lg.scrollHeight; const t2 = $('ib-chat-t'); if (t2 && hadFocus) { t2.focus(); t2.setSelectionRange(t2.value.length, t2.value.length); } }
 }
 async function ibMarkRead(id){
   if (IB.read.has(id)) return; IB.read.add(id); store.set(ibReadKey(), [...IB.read].slice(-200)); ibDot();
@@ -1333,7 +1345,7 @@ async function ibMarkRead(id){
 Object.assign(ACTIONS, {
   inbox: () => { $('prefs').classList.remove('open'); $('live-rem').classList.remove('open');
     if (state.isAdmin) { window._acAuto = true; if (route.name === 'admin' && route.args[0] === 'messages') { if (typeof acAutoOpen === 'function') acAutoOpen(); } else location.hash = '#/admin/messages'; return; }
-    IB.tab = ''; openModal(`<h2 class="ib-h">${ic('mail')} ${esc(t('ib_title'))}</h2><p class="small muted">${esc(t('ib_sub'))}</p><div id="ib-box"></div>`, true);
+    IB.tab = ''; ibChatListen(); openModal(`<h2 class="ib-h">${ic('mail')} ${esc(t('ib_title'))}</h2><p class="small muted">${esc(t('ib_sub'))}</p><div id="ib-box"></div>`, true);
     const l = ibList(); if (l[0] && !IB.read.has(l[0].id)) { IB.tab = 'news'; IB.open = l[0].id; ibMarkRead(l[0].id); } ibRender(); },
   ibOpen: el => { const id = el.dataset.id; IB.open = IB.open === id ? '' : id; if (IB.open) ibMarkRead(id); ibRender(); },
   ibTab: el => { IB.tab = el.dataset.tab; ibRender(); },
@@ -1344,7 +1356,7 @@ FORMS.ibChat = async f => {
   const c = IB.chat || {}, now = Date.now();
   if (now - Math.max(IB.sentAt, c.uAt ? tsMs(c.uAt) : 0) < 6000) return toast(t('ib_slow'));
   const fresh = !c.dayStart || now >= tsMs(c.dayStart) + 864e5;
-  if (!fresh && (+c.dayN || 0) >= 30) return toast(t('ib_cap'), 4000);
+  if (!fresh && (+c.dayN || 0) >= ibCap()) return toast(t('ib_cap'), 4000);
   if (DEMO) { IB.msgs.push({ id:'x' + now, by:'u', text, at:now }); if (!IB.demoAuto) { IB.demoAuto = 1; IB.msgs.push({ id:'y' + now, by:'auto', text:'Cảm ơn bạn đã nhắn! Mình thường trả lời trong vòng 24 giờ. Nếu gấp, bạn ghi rõ vấn đề và ảnh chụp màn hình nhé.', at:now }); } IB.sentAt = now; IB.draft = ''; ta.value = ''; ibRender(); return; }
   btn.disabled = true;
   // giao dịch: đọc bản mới nhất của hội thoại trên máy chủ rồi ghi tin + cập nhật hội thoại cùng lúc (rules đòi hai thứ khớp nhau)

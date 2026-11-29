@@ -666,6 +666,18 @@ Làm một lần, sau đó mỗi buổi chỉ cần bấm Start Streaming trong 
 - **Tiết kiệm Firebase:** không ghi gì trong lúc kéo. Thả trong tuần đang mở thì gộp vào lần lưu sẵn có (nhiều lần thả trong nửa giây = 1 lần ghi). Thả sang tuần khác ở lịch tháng: 1 lần ghi gộp (batch) cho cả hai tuần. Lịch tháng đọc mỗi tuần 1 lần và dùng chung với thống kê tháng. Vẫn là `users/<uid>/planner/<tuần>` nên **không cần dán lại `firestore.rules`**.
 - Xem thử: `?demo=1&as=admin#/planner`. Chữ đủ 8 ngôn ngữ: en/vi cuối `planner.js` (tìm `pl_dnd_hint`), 6 ngôn ngữ còn lại trong `planner-i18n.js` (`X7`). Phiên bản file v=248.
 
+### 22.bf. Nút "Chặn" khách trong Hộp thư khách (CẦN dán lại `firestore.rules`)
+- **Admin → Tin nhắn → Hộp thư khách**: mở cuộc trò chuyện, bấm **🚫 Chặn**. Khách đó không gửi tin cho bạn được nữa (rules chặn ngay trên máy chủ, không lách qua web được); trong hộp thư của họ hiện dòng "Tài khoản của bạn tạm thời không thể gửi tin nhắn… liên hệ qua email". Bạn vẫn nhắn cho họ được.
+- Khách bị chặn có biểu tượng 🚫 trong danh sách. Muốn cho nhắn lại: mở cuộc trò chuyện, bấm **Bỏ chặn**.
+- Không tốn thêm lượt đọc nào: cờ chặn nằm ngay trong tài liệu hội thoại `chats/<uid>` mà rules vốn đã đọc khi khách gửi tin.
+- Phiên bản file v=256.
+
+### 22.be. Mọi người học đều nhắn tin được cho bạn (CẦN dán lại `firestore.rules`)
+- Nút **phong bì ✉️** giờ hiện cho **mọi tài khoản đã đăng nhập**, không chỉ Người đồng hành. Ai cũng mở tab Trò chuyện để nhắn cho bạn; bạn trả lời ở Hộp thư khách như cũ (kèm tin tự động nếu đang bật).
+- Chống spam: người **chưa là Người đồng hành phải xác minh email** mới nhắn được (chưa xác minh thì thấy nhắc kèm nút "Gửi lại email xác minh"), và chỉ được **10 tin mỗi 24 giờ** (Người đồng hành vẫn 30). Vẫn cách nhau ít nhất 5 giây, tối đa 1000 ký tự.
+- Tiết kiệm lượt đọc: hiện nút không tốn gì. Người chưa từng nhắn **không tốn lượt nào** khi mở web; chỉ khi bấm phong bì mới đọc 1 lượt. Người đã nhắn rồi thì mỗi lần mở web tốn 1 lượt (để thấy bạn trả lời). Thông báo vẫn chỉ gửi cho Người đồng hành.
+- Phiên bản file v=255.
+
 ### 22.bd. Tin nhắn tự động khi khách nhắn lần đầu trong ngày (CẦN dán lại `firestore.rules`)
 - **Admin → Tin nhắn → thẻ "Tin nhắn tự động"**: tích **Bật tin nhắn tự động**, viết nội dung (tiếng Việt, tối đa 500 ký tự), bấm **Lưu tin tự động**. Web tự dịch sang 7 ngôn ngữ còn lại. Muốn đổi nội dung thì sửa rồi Lưu lại; bỏ tích rồi Lưu để tắt.
 - Khi khách gửi tin **đầu tiên trong ngày** (theo giờ Việt Nam), ngay dưới tin của họ hiện tin tự động có ghi "tin tự động", đúng ngôn ngữ khách đang dùng. Các tin sau trong cùng ngày không gửi lại. Bạn cũng thấy tin tự động trong Hộp thư khách.
