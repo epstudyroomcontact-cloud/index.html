@@ -666,6 +666,12 @@ Làm một lần, sau đó mỗi buổi chỉ cần bấm Start Streaming trong 
 - **Tiết kiệm Firebase:** không ghi gì trong lúc kéo. Thả trong tuần đang mở thì gộp vào lần lưu sẵn có (nhiều lần thả trong nửa giây = 1 lần ghi). Thả sang tuần khác ở lịch tháng: 1 lần ghi gộp (batch) cho cả hai tuần. Lịch tháng đọc mỗi tuần 1 lần và dùng chung với thống kê tháng. Vẫn là `users/<uid>/planner/<tuần>` nên **không cần dán lại `firestore.rules`**.
 - Xem thử: `?demo=1&as=admin#/planner`. Chữ đủ 8 ngôn ngữ: en/vi cuối `planner.js` (tìm `pl_dnd_hint`), 6 ngôn ngữ còn lại trong `planner-i18n.js` (`X7`). Phiên bản file v=248.
 
+### 22.bd. Tin nhắn tự động khi khách nhắn lần đầu trong ngày (CẦN dán lại `firestore.rules`)
+- **Admin → Tin nhắn → thẻ "Tin nhắn tự động"**: tích **Bật tin nhắn tự động**, viết nội dung (tiếng Việt, tối đa 500 ký tự), bấm **Lưu tin tự động**. Web tự dịch sang 7 ngôn ngữ còn lại. Muốn đổi nội dung thì sửa rồi Lưu lại; bỏ tích rồi Lưu để tắt.
+- Khi khách gửi tin **đầu tiên trong ngày** (theo giờ Việt Nam), ngay dưới tin của họ hiện tin tự động có ghi "tin tự động", đúng ngôn ngữ khách đang dùng. Các tin sau trong cùng ngày không gửi lại. Bạn cũng thấy tin tự động trong Hộp thư khách.
+- Lượt đọc: mỗi khách tốn thêm 1 lượt (đọc `settings/chat`) cho tin đầu tiên mỗi ngày, các tin sau không tốn thêm.
+- An toàn: rules chỉ cho ghi tin tự động khi admin đang bật, nội dung phải đúng y bản admin đã lưu, và phải đi kèm đúng một tin của khách (nên vẫn theo giới hạn 5 giây / 30 tin mỗi ngày). Khách không giả được tin của admin.
+
 ### 22.bc. Nút phong bì cho admin (KHÔNG cần dán luật mới)
 - Khi đăng nhập bằng tài khoản admin, nút **phong bì ✉️** trên thanh trên (cạnh chuông) luôn hiện, có **số khách đang có tin chưa đọc**. Bấm vào là mở thẳng **Admin → Tin nhắn → Hộp thư khách**, và tự mở cuộc trò chuyện mới nhất còn tin chưa đọc. Phiên bản file v=254.
 

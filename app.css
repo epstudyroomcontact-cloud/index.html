@@ -1689,3 +1689,4 @@ p.px-sug{display:block}.px-miss{background:rgba(var(--accent-rgb),.14)}.px-miss 
 .am-grp{display:flex;flex-wrap:wrap;gap:8px 16px;margin:6px 0}
 .am-grp label{display:flex;align-items:center;gap:6px;font-weight:700}
 .am-reads .ord-row{align-items:flex-start}
+.ib-auto{font-weight:600;color:var(--ink3)}

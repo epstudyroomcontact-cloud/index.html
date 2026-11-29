@@ -387,6 +387,14 @@ service cloud.firestore {
               && request.resource.data.by == 'u'
               && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
               && request.resource.data.at == request.time
+              && getAfter(/databases/$(database)/documents/chats/$(uid)).data.get('uAt', null) == request.time)
+          // Tin tự động (admin đặt ở settings/chat): khách ghi kèm tin của mình trong CÙNG giao dịch, chỉ khi admin đang bật, và nội dung phải đúng y một bản tin tự động admin đã lưu
+          || (signedIn() && request.auth.uid == uid
+              && request.resource.data.keys().hasOnly(['by', 'text', 'at'])
+              && request.resource.data.by == 'auto'
+              && request.resource.data.at == request.time
+              && get(/databases/$(database)/documents/settings/chat).data.get('autoOn', false) == true
+              && request.resource.data.text in get(/databases/$(database)/documents/settings/chat).data.get('autoList', [])
               && getAfter(/databases/$(database)/documents/chats/$(uid)).data.get('uAt', null) == request.time);
       }
     }

@@ -1297,7 +1297,13 @@ async function tabMessages(){
     ${fld('Tiêu đề', 'am-title', '', 'maxlength="100" placeholder="Ví dụ: Planner tạm dừng 30 phút tối nay"')}
     ${area('Nội dung', 'am-body', '', 5)}<div class="hint">Tối đa 1000 ký tự. Tin hiện đúng như bạn viết (không tự dịch), nên nếu có khách nước ngoài bạn có thể viết cả tiếng Việt và tiếng Anh.</div>
     <div class="row mt"><button class="btn primary" data-act="amSend">${ic('mail', 'sm')} Gửi tin</button></div>`);
-  A(aCard('Hộp thư khách', '<p class="small muted">Khách nhắn cho bạn, bạn trả lời ngay tại đây. Bấm vào tên để mở cuộc trò chuyện. Khách thấy trả lời ở nút phong bì ✉️ trên thanh trên.</p><div id="am-chat"></div>') + form + '<div id="am-list"></div>'); amCount(); amList(); acStart();
+  if (window._chatCfg === undefined || window._chatCfg === null) { try { const d = DEMO ? null : await withTimeout(db.collection('settings').doc('chat').get(), 15000, 'Tin tự động'); window._chatCfg = d && d.exists ? d.data() : {}; } catch (e) { window._chatCfg = null; } }
+  const cfg = window._chatCfg || {}, autoCard = aCard('Tin nhắn tự động', `<p class="small muted">Khi khách gửi tin <b>đầu tiên trong ngày</b> (tính theo giờ Việt Nam), web tự gửi lại tin này ngay trong cuộc trò chuyện, có ghi "Tin tự động". Các tin sau trong cùng ngày không gửi lại. Bạn viết tiếng Việt, bấm Lưu thì web tự dịch sang các ngôn ngữ khác; khách thấy đúng ngôn ngữ họ đang dùng.</p>
+    ${window._chatCfg === null ? '<p class="small" style="color:var(--danger)">Chưa tải được cài đặt tin tự động. <button class="btn secondary sm" data-act="amReload">Thử lại</button></p>' : ''}
+    <label class="row small" style="font-weight:700;margin:8px 0"><input type="checkbox" id="ac-auto-on" ${cfg.autoOn ? 'checked' : ''}> Bật tin nhắn tự động</label>
+    ${area('Nội dung tin tự động', 'ac-auto', (cfg.auto || {}).vi || '', 3)}<div class="hint">Tối đa 500 ký tự. Ví dụ: "Cảm ơn bạn đã nhắn! Mình thường trả lời trong vòng 24 giờ. Nếu gấp, bạn ghi rõ vấn đề và gửi kèm ảnh chụp màn hình nhé."</div>
+    <div class="row mt"><button class="btn primary" data-act="saveChatAuto">Lưu tin tự động</button></div>`);
+  A(aCard('Hộp thư khách', '<p class="small muted">Khách nhắn cho bạn, bạn trả lời ngay tại đây. Bấm vào tên để mở cuộc trò chuyện. Khách thấy trả lời ở nút phong bì ✉️ trên thanh trên.</p><div id="am-chat"></div>') + autoCard + form + '<div id="am-list"></div>'); amCount(); amList(); acStart();
   const q = $('am-q'); if (q) q.addEventListener('input', () => { AM.q = q.value; $('am-pick').innerHTML = amPickRows(); });
 }
 function amList(){
@@ -1335,7 +1341,7 @@ function acAutoOpen(){ window._acAuto = false; const c = AC.list.find(x => +x.un
 function acOpen(uid){
   AC.cur = uid; AC.msgs = []; AC.draft = ''; if (AC.munsub) { AC.munsub(); AC.munsub = null; }
   if (DEMO) { AC.msgs = uid === 'u2' ? [{ id:'1', by:'u', text:'Chào bạn, Planner của mình hôm qua không lưu được việc mới, bạn xem giúp mình với.', at:Date.now() - 6e5 }] : uid === 'u1' ? [{ id:'2', by:'a', text:'Chào Linh, gói của bạn đã được gia hạn nhé.', at:Date.now() - 1e7 }, { id:'3', by:'u', text:'Cảm ơn bạn nhiều!', at:Date.now() - 9e6 }] : []; const c = AC.list.find(x => x.id === uid); if (c) c.unreadA = 0; acRender(); return; }
-  AC.munsub = db.collection('chats').doc(uid).collection('m').orderBy('at').limitToLast(50).onSnapshot(sn => { if (!$('am-chat')) return acStop(); AC.msgs = sn.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:'estimate' }) })); acRender(); }, e => console.warn('chat msgs', e.code));
+  AC.munsub = db.collection('chats').doc(uid).collection('m').orderBy('at').limitToLast(50).onSnapshot(sn => { if (!$('am-chat')) return acStop(); AC.msgs = chatSort(sn.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:'estimate' }) }))); acRender(); }, e => console.warn('chat msgs', e.code));
   const c = AC.list.find(x => x.id === uid); if (c && +c.unreadA) db.collection('chats').doc(uid).update({ unreadA:0 }).catch(() => {});
   acRender();
 }
@@ -1347,7 +1353,7 @@ function acRender(){
     : `<p class="small muted">${AC.ready ? 'Chưa có khách nào nhắn. Người đồng hành bấm nút phong bì ✉️ trên thanh trên để nhắn cho bạn.' : 'Đang tải…'}</p>`;
   const c = AC.list.find(x => x.id === AC.cur);
   const conv = AC.cur ? `<div class="mt" style="border-top:1px solid var(--line);padding-top:12px"><div class="row between"><b>${esc(acName(c))}</b><button class="btn ghost sm" data-act="acClose">Đóng</button></div>
-    <div class="ib-log" id="ac-log">${AC.msgs.length ? AC.msgs.map(m => `<div class="ib-msg ${m.by === 'a' ? 'me' : 'them'}"><div class="ib-bub">${esc(m.text || '').replace(/\n/g, '<br>')}</div><span class="ib-at faint">${esc(when(m.at))}</span></div>`).join('') : '<p class="small muted ib-empty-chat">Chưa có tin nào. Tin bạn gửi sẽ hiện ở mục Trò chuyện trong hộp thư của khách.</p>'}</div>
+    <div class="ib-log" id="ac-log">${AC.msgs.length ? AC.msgs.map(m => `<div class="ib-msg ${m.by === 'u' ? 'them' : 'me'}"><div class="ib-bub">${m.by === 'auto' ? '<b class="ib-from" style="color:inherit;opacity:.8">Tin tự động</b>' : ''}${esc(m.text || '').replace(/\n/g, '<br>')}</div><span class="ib-at faint">${esc(when(m.at))}</span></div>`).join('') : '<p class="small muted ib-empty-chat">Chưa có tin nào. Tin bạn gửi sẽ hiện ở mục Trò chuyện trong hộp thư của khách.</p>'}</div>
     <form class="ib-send" data-form="acSend"><textarea class="textarea" id="ac-t" maxlength="1000" rows="2" placeholder="Trả lời ${esc(acName(c))}… (Ctrl + Enter để gửi)">${esc(AC.draft)}</textarea><button class="btn primary" type="submit">${ic('arrow', 'sm')} Gửi</button></form></div>` : '';
   box.innerHTML = `<div style="max-height:320px;overflow:auto">${rows}</div>${conv}`;
   const lg = $('ac-log'); if (lg) lg.scrollTop = lg.scrollHeight; const t2 = $('ac-t'); if (t2 && focus) { t2.focus(); t2.setSelectionRange(t2.value.length, t2.value.length); }
@@ -1381,7 +1387,14 @@ function adminWatchChats(){
 CHANGES.amGrp = el => { AM.grp = el.value; AM.kind = val('am-kind') || AM.kind; const t0 = val('am-title'), b0 = ($('am-body') || {}).value || ''; tabMessages().then(() => { if ($('am-title')) $('am-title').value = t0; if ($('am-body')) $('am-body').value = b0; }); };
 CHANGES.amPick = el => { if (el.checked) AM.pick.add(el.dataset.id); else AM.pick.delete(el.dataset.id); amCount(); };
 Object.assign(ACTIONS, {
-  amReload: () => { window._amAt = 0; tabMessages(); },
+  amReload: () => { window._amAt = 0; window._chatCfg = undefined; tabMessages(); },
+  saveChatAuto: el => withTranslate(el, async () => {
+    const on = !!($('ac-auto-on') || {}).checked, vi = (($('ac-auto') || {}).value || '').trim().slice(0, 500), old = (window._chatCfg || {}).auto || {};
+    if (on && !vi) return toast('Nhập nội dung tin tự động trước khi bật');
+    const auto = vi ? await TR.fill(old.vi === vi ? old : {}, { vi }) : {}, list = [...new Set(Object.values(auto).filter(v => typeof v === 'string' && v).map(v => v.slice(0, 1000)))];
+    const data = { autoOn:on && !!vi, auto, autoList:list, updatedAt:TS() };
+    await dbSet('settings', 'chat', data, false); window._chatCfg = { ...data }; ok(trMsg(on ? 'Đã lưu và bật tin tự động.' : 'Đã lưu (tin tự động đang tắt).'));
+  }).catch(fail),
   msgTo: el => { AC.cur = ''; location.hash = '#/admin/messages'; setTimeout(() => acOpen(el.dataset.id), 400); },
   amSend: async el => {
     const title = val('am-title').slice(0, 100), body = (($('am-body') || {}).value || '').trim().slice(0, 1000), kind = val('am-kind') || 'info', uids = [...new Set(amTargets().map(c => c.id))];
