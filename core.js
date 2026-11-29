@@ -1241,6 +1241,9 @@ const ibNewsUnread = () => ibList().filter(x => !IB.read.has(x.id)).length;
 const ibChatUnread = () => (IB.chat && +IB.chat.unreadU) || 0;
 const ibReadKey = () => 'ibread_' + (state.user ? state.user.uid : '');
 const ibChatRef = () => db.collection('chats').doc(state.user.uid);
+/* Tin tự động (admin đặt ở settings/chat = { autoOn, auto:{ vi, en, … }, autoList:[mọi bản dịch] }): gửi kèm tin ĐẦU TIÊN trong ngày (giờ Việt Nam) của khách. Cùng giờ với tin khách nên xếp sau tin khách. */
+const chatSort = l => l.sort((a, b) => (tsMs(a.at) - tsMs(b.at)) || ((a.by === 'auto') - (b.by === 'auto')));
+const vnDayOf = ms => DT.fromMillis(ms).setZone('Asia/Ho_Chi_Minh').toISODate();
 function ibStop(){ IB.unsub.forEach(f => { try { f(); } catch (e) {} }); IB.unsub = []; ibMsgStop(); IB.dm = []; IB.ready = false; IB.key = ''; IB.seen = new Set(); IB.chat = null; IB.chatReady = false; IB.msgs = []; ibDot(); }
 function ibMsgStop(){ if (IB.msgUnsub) { try { IB.msgUnsub(); } catch (e) {} IB.msgUnsub = null; } }
 function ibStart(){
@@ -1295,7 +1298,7 @@ function ibMsgStart(){
   if (IB.msgUnsub || DEMO || !state.user) return;
   IB.msgUnsub = ibChatRef().collection('m').orderBy('at').limitToLast(40).onSnapshot(sn => {
     if (!$('ib-box')) return ibMsgStop();                              // hộp thư đã đóng: thôi nghe
-    IB.msgs = sn.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:'estimate' }) })); ibRender();
+    IB.msgs = chatSort(sn.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:'estimate' }) }))); ibRender();
   }, e => { console.warn('chat msgs', e.code); IB.msgUnsub = null; });
 }
 function ibNewsHTML(){
@@ -1308,7 +1311,7 @@ function ibNewsHTML(){
 }
 function ibChatHTML(){
   const name = esc(branding.name || 'Ép Study Room');
-  const log = IB.msgs.length ? IB.msgs.map(m => `<div class="ib-msg ${m.by === 'a' ? 'them' : 'me'}"><div class="ib-bub">${m.by === 'a' ? `<b class="ib-from">${name}</b>` : ''}${esc(m.text || '').replace(/\n/g, '<br>')}</div><span class="ib-at faint">${esc(ibWhen(m.at))}</span></div>`).join('')
+  const log = IB.msgs.length ? IB.msgs.map(m => `<div class="ib-msg ${m.by === 'u' ? 'me' : 'them'}"><div class="ib-bub">${m.by !== 'u' ? `<b class="ib-from">${name}${m.by === 'auto' ? ` · <span class="ib-auto">${esc(t('ib_auto'))}</span>` : ''}</b>` : ''}${esc(m.text || '').replace(/\n/g, '<br>')}</div><span class="ib-at faint">${esc(ibWhen(m.at))}</span></div>`).join('')
     : `<p class="small muted ib-empty-chat">${esc(t('ib_chat_empty'))}</p>`;
   return `<div class="ib-log" id="ib-log">${log}</div>${ibCanChat() ? `<form class="ib-send" data-form="ibChat"><label class="sr-only" for="ib-chat-t">${esc(t('ib_chat_ph'))}</label><textarea class="textarea" id="ib-chat-t" maxlength="1000" rows="2" placeholder="${esc(t('ib_chat_ph'))}">${esc(IB.draft)}</textarea><button class="btn primary" type="submit" aria-label="${esc(t('ib_send'))}">${ic('arrow', 'sm')} <span>${esc(t('ib_send'))}</span></button></form><p class="small faint ib-hint">${esc(t('ib_chat_hint'))}</p>` : ''}`;
 }
@@ -1342,13 +1345,16 @@ FORMS.ibChat = async f => {
   if (now - Math.max(IB.sentAt, c.uAt ? tsMs(c.uAt) : 0) < 6000) return toast(t('ib_slow'));
   const fresh = !c.dayStart || now >= tsMs(c.dayStart) + 864e5;
   if (!fresh && (+c.dayN || 0) >= 30) return toast(t('ib_cap'), 4000);
-  if (DEMO) { IB.msgs.push({ id:'x' + now, by:'u', text, at:now }); IB.sentAt = now; IB.draft = ''; ta.value = ''; ibRender(); return; }
+  if (DEMO) { IB.msgs.push({ id:'x' + now, by:'u', text, at:now }); if (!IB.demoAuto) { IB.demoAuto = 1; IB.msgs.push({ id:'y' + now, by:'auto', text:'Cảm ơn bạn đã nhắn! Mình thường trả lời trong vòng 24 giờ. Nếu gấp, bạn ghi rõ vấn đề và ảnh chụp màn hình nhé.', at:now }); } IB.sentAt = now; IB.draft = ''; ta.value = ''; ibRender(); return; }
   btn.disabled = true;
   // giao dịch: đọc bản mới nhất của hội thoại trên máy chủ rồi ghi tin + cập nhật hội thoại cùng lúc (rules đòi hai thứ khớp nhau)
   const write = fr => db.runTransaction(async tx => { const ref = ibChatRef(), d = await tx.get(ref), o = d.exists ? d.data() : {};
+    // tin đầu tiên trong ngày (giờ Việt Nam): đọc thêm 1 lượt settings/chat để lấy tin tự động (các tin sau trong ngày không đọc)
+    let auto = ''; if (!o.uAt || vnDayOf(tsMs(o.uAt)) !== vnDayOf(Date.now())) { try { const cf = await tx.get(db.collection('settings').doc('chat')), x = cf.exists ? cf.data() : {}, a = x.auto || {}, v = a[state.lang] || a.vi || a.en || ''; if (x.autoOn === true && v && (x.autoList || []).includes(v)) auto = v; } catch (e) {} }
     tx.set(ref, { name:String(displayName() || '').slice(0, 100), email:state.user.email || '', lastAt:TS(), lastBy:'u', lastText:text.slice(0, 140), unreadA:(+o.unreadA || 0) + 1, unreadU:+o.unreadU || 0, uAt:TS(),
       ...(o.aAt ? { aAt:o.aAt } : {}), dayStart:fr || !o.dayStart ? TS() : o.dayStart, dayN:fr || !o.dayStart ? 1 : (+o.dayN || 0) + 1 });
-    tx.set(ref.collection('m').doc(), { by:'u', text, at:TS() }); });
+    tx.set(ref.collection('m').doc(), { by:'u', text, at:TS() });
+    if (auto) tx.set(ref.collection('m').doc(), { by:'auto', text:auto, at:TS() }); });
   try {
     try { await write(fresh); } catch (e) { if (e.code !== 'permission-denied' || !c.dayStart) throw e; await write(!fresh); }   // đồng hồ máy lệch so với máy chủ ngay mốc 24 giờ: thử cách tính còn lại
     IB.sentAt = Date.now(); IB.draft = ''; ta.value = ''; ibMsgStart();
