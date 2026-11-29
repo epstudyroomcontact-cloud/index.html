@@ -1280,8 +1280,10 @@ function ibAlert(title, body, tag){
   try { if (document.hidden && window.Notification && Notification.permission === 'granted') new Notification(title, { body:String(body || '').slice(0, 140), tag, icon:'icons/icon-192.png' }); } catch (e) {}
 }
 function ibDot(){
-  const b = $('btn-inbox'); if (!b) return; const n = ibNewsUnread() + ibChatUnread(), any = ibList().length > 0 || ibCanChat() || !!IB.chat;
-  b.classList.toggle('hidden', !any || !state.user || state.isAdmin); const d = $('inbox-dot'); d.textContent = n > 9 ? '9+' : n; d.classList.toggle('hidden', !n);
+  const b = $('btn-inbox'); if (!b) return;
+  if (state.isAdmin) { const n = +state.chatUnread || 0, d = $('inbox-dot'); b.classList.remove('hidden'); d.textContent = n > 9 ? '9+' : n; d.classList.toggle('hidden', !n); b.title = 'Hộp thư khách'; b.setAttribute('aria-label', 'Hộp thư khách' + (n ? ' (' + n + ' chưa đọc)' : '')); return; }   // admin: nút phong bì mở thẳng Hộp thư khách, số = khách có tin chưa đọc (admin.js → adminWatchChats)
+  const n = ibNewsUnread() + ibChatUnread(), any = ibList().length > 0 || ibCanChat() || !!IB.chat;
+  b.classList.toggle('hidden', !any || !state.user); const d = $('inbox-dot'); d.textContent = n > 9 ? '9+' : n; d.classList.toggle('hidden', !n);
   b.setAttribute('aria-label', t('ib_title') + (n ? ' (' + n + ')' : ''));
 }
 const ibKind = k => k === 'urgent' ? `<span class="badge ib-k urgent">${esc(t('ib_k_urgent'))}</span>` : k === 'issue' ? `<span class="badge ib-k issue">${esc(t('ib_k_issue'))}</span>` : `<span class="badge ib-k">${esc(t('ib_k_info'))}</span>`;
@@ -1326,7 +1328,9 @@ async function ibMarkRead(id){
   try { await db.collection('companion_msgs').doc(id).collection('reads').doc(state.user.uid).set({ at:TS(), name:String(displayName() || '').slice(0, 100) }); } catch (e) { if (e.code !== 'permission-denied') console.warn('inbox read', e.code); }   // đã có (đọc trên máy khác) thì rules từ chối ghi lại: không sao
 }
 Object.assign(ACTIONS, {
-  inbox: () => { $('prefs').classList.remove('open'); $('live-rem').classList.remove('open'); IB.tab = ''; openModal(`<h2 class="ib-h">${ic('mail')} ${esc(t('ib_title'))}</h2><p class="small muted">${esc(t('ib_sub'))}</p><div id="ib-box"></div>`, true);
+  inbox: () => { $('prefs').classList.remove('open'); $('live-rem').classList.remove('open');
+    if (state.isAdmin) { window._acAuto = true; if (route.name === 'admin' && route.args[0] === 'messages') { if (typeof acAutoOpen === 'function') acAutoOpen(); } else location.hash = '#/admin/messages'; return; }
+    IB.tab = ''; openModal(`<h2 class="ib-h">${ic('mail')} ${esc(t('ib_title'))}</h2><p class="small muted">${esc(t('ib_sub'))}</p><div id="ib-box"></div>`, true);
     const l = ibList(); if (l[0] && !IB.read.has(l[0].id)) { IB.tab = 'news'; IB.open = l[0].id; ibMarkRead(l[0].id); } ibRender(); },
   ibOpen: el => { const id = el.dataset.id; IB.open = IB.open === id ? '' : id; if (IB.open) ibMarkRead(id); ibRender(); },
   ibTab: el => { IB.tab = el.dataset.tab; ibRender(); },

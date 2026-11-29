@@ -1320,15 +1320,18 @@ const AC = { list:[], unsub:null, cur:'', msgs:[], munsub:null, draft:'', ready:
 const acName = c => (c && (c.name || c.email)) || ((amComps().find(x => x.id === AC.cur) || {}).name) || AC.cur;
 function acStop(){ if (AC.unsub) { AC.unsub(); AC.unsub = null; } if (AC.munsub) { AC.munsub(); AC.munsub = null; } AC.ready = false; }
 function acStart(){
-  if (DEMO) { if (!AC.ready) { AC.list = window._acDemo || (window._acDemo = [{ id:'u2', name:'Daniel', email:'d@mail.com', lastText:'Planner của mình hôm qua không lưu được việc mới…', lastBy:'u', lastAt:Date.now() - 6e5, unreadA:1 }, { id:'u1', name:'Linh', email:'linh@mail.com', lastText:'Cảm ơn bạn nhiều!', lastBy:'u', lastAt:Date.now() - 9e6, unreadA:0 }]); AC.ready = true; } acRender(); return; }
+  if (DEMO) { if (!AC.ready) { AC.list = window._acDemo || (window._acDemo = [{ id:'u2', name:'Daniel', email:'d@mail.com', lastText:'Planner của mình hôm qua không lưu được việc mới…', lastBy:'u', lastAt:Date.now() - 6e5, unreadA:1 }, { id:'u1', name:'Linh', email:'linh@mail.com', lastText:'Cảm ơn bạn nhiều!', lastBy:'u', lastAt:Date.now() - 9e6, unreadA:0 }]); AC.ready = true; } if (window._acAuto) return acAutoOpen(); acRender(); return; }
   if (AC.unsub) return acRender();
   AC.unsub = db.collection('chats').orderBy('lastAt', 'desc').limit(30).onSnapshot(sn => {
     if (!$('am-chat')) return acStop();                                    // đã rời tab
     AC.list = sn.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:'estimate' }) })); AC.ready = true;
+    if (window._acAuto) return acAutoOpen();
     const c = AC.list.find(x => x.id === AC.cur); if (c && +c.unreadA && !document.hidden) db.collection('chats').doc(c.id).update({ unreadA:0 }).catch(() => {});
     acRender();
   }, e => { console.warn('chats', e.code); AC.unsub = null; const b = $('am-chat'); if (b) b.innerHTML = `<p class="small" style="color:var(--danger)">Không tải được hộp thư (${esc(e.code || '')}). Bạn đã dán firestore.rules mới chưa?</p>`; });
 }
+/* Bấm nút phong bì trên thanh trên: mở luôn cuộc trò chuyện mới nhất còn tin chưa đọc (không có thì chỉ hiện danh sách) */
+function acAutoOpen(){ window._acAuto = false; const c = AC.list.find(x => +x.unreadA); if (c) acOpen(c.id); else acRender(); const b = $('am-chat'), card = b && b.closest('.a-card'); if (card) { window.scrollTo({ top:Math.max(0, card.getBoundingClientRect().top + window.scrollY - 76) }); const l = $('ac-log'); if (l) l.scrollTop = l.scrollHeight; } }
 function acOpen(uid){
   AC.cur = uid; AC.msgs = []; AC.draft = ''; if (AC.munsub) { AC.munsub(); AC.munsub = null; }
   if (DEMO) { AC.msgs = uid === 'u2' ? [{ id:'1', by:'u', text:'Chào bạn, Planner của mình hôm qua không lưu được việc mới, bạn xem giúp mình với.', at:Date.now() - 6e5 }] : uid === 'u1' ? [{ id:'2', by:'a', text:'Chào Linh, gói của bạn đã được gia hạn nhé.', at:Date.now() - 1e7 }, { id:'3', by:'u', text:'Cảm ơn bạn nhiều!', at:Date.now() - 9e6 }] : []; const c = AC.list.find(x => x.id === uid); if (c) c.unreadA = 0; acRender(); return; }
