@@ -666,6 +666,9 @@ Làm một lần, sau đó mỗi buổi chỉ cần bấm Start Streaming trong 
 - **Tiết kiệm Firebase:** không ghi gì trong lúc kéo. Thả trong tuần đang mở thì gộp vào lần lưu sẵn có (nhiều lần thả trong nửa giây = 1 lần ghi). Thả sang tuần khác ở lịch tháng: 1 lần ghi gộp (batch) cho cả hai tuần. Lịch tháng đọc mỗi tuần 1 lần và dùng chung với thống kê tháng. Vẫn là `users/<uid>/planner/<tuần>` nên **không cần dán lại `firestore.rules`**.
 - Xem thử: `?demo=1&as=admin#/planner`. Chữ đủ 8 ngôn ngữ: en/vi cuối `planner.js` (tìm `pl_dnd_hint`), 6 ngôn ngữ còn lại trong `planner-i18n.js` (`X7`). Phiên bản file v=248.
 
+### 22.bc. Nút phong bì cho admin (KHÔNG cần dán luật mới)
+- Khi đăng nhập bằng tài khoản admin, nút **phong bì ✉️** trên thanh trên (cạnh chuông) luôn hiện, có **số khách đang có tin chưa đọc**. Bấm vào là mở thẳng **Admin → Tin nhắn → Hộp thư khách**, và tự mở cuộc trò chuyện mới nhất còn tin chưa đọc. Phiên bản file v=254.
+
 ### 22.bb. Tin nhắn tốn ít lượt đọc hơn (KHÔNG cần dán luật mới, nên tạo 1 chỉ mục)
 - Khách **không phải Người đồng hành** giờ không đọc gì của hộp thư (trước đây mỗi lần mở web tốn 2 lượt).
 - Khách chỉ tải **thông báo trong 30 ngày gần nhất** (tối đa 30 tin), nên thông báo cũ không còn làm tốn lượt mỗi lần mở web. Thông báo cũ hơn 30 ngày khách không thấy nữa; trò chuyện không bị ảnh hưởng.
