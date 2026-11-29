@@ -66,7 +66,7 @@ const A_SUB = {
   music:['Nhạc', 'Gợi ý nhạc cho Phòng tập trung và nhạc mình đang nghe.'],
   gear:['Đồ mình dùng', 'Danh sách đồ mình dùng (link affiliate).'],
   members:['Thành viên & duyệt', 'Duyệt yêu cầu Người đồng hành, gia hạn, danh sách thành viên, đăng ký email.'],
-  messages:['Tin nhắn', 'Gửi tin tới Người đồng hành (tất cả, một nhóm hoặc từng người) khi có sự cố hay cần liên lạc; xem ai đã đọc và đọc trả lời.'],
+  messages:['Tin nhắn', 'Trò chuyện qua lại với khách, và gửi thông báo tới Người đồng hành (tất cả, một nhóm hoặc từng người) khi có sự cố hay cần liên lạc.'],
   plan:['Gói & quyền lợi', 'Giá và link trang Ủng hộ, thanh mục tiêu, khuyến mãi, ưu đãi Hành trình trăng, giới hạn Phòng tập trung, nhóm học.'],
   trials:['Mã dùng thử', 'Tạo mã dùng thử và theo dõi người đã kích hoạt.'],
   season:['Sự kiện học chung', 'Tạo hoặc sửa sự kiện học chung theo mùa.'],
@@ -89,7 +89,7 @@ const A_FIND = [
   ['members', 'Yêu cầu Người đồng hành chờ duyệt', 'duyệt thanh toán companion'], ['members', 'Sắp hết hạn / đã hết hạn', 'gia hạn hết hạn companion'], ['members', 'Thành viên', 'tài khoản người dùng email user'], ['members', 'Đăng ký email nhắc lịch', 'challenge email'],
   ['plan', 'Giá và link thanh toán (trang Ủng hộ)', 'ủng hộ giá momo gói tháng gia hạn support'], ['plan', 'Thanh mục tiêu duy trì web (trang Ủng hộ)', 'mục tiêu goal'], ['plan', 'Khuyến mãi: tặng thêm tháng', 'khuyến mãi promo'],
   ['plan', 'Ưu đãi Hành trình trăng', 'moon 60 ngày điểm danh'], ['plan', 'Giới hạn Phòng tập trung', 'focus giới hạn miễn phí'], ['plan', 'Nhóm học trực tiếp', 'nhóm học group'],
-  ['messages', 'Gửi tin nhắn', 'nhắn tin thông báo sự cố liên lạc companion inbox hộp thư'], ['messages', 'Tin đã gửi', 'đã đọc trả lời tin nhắn'],
+  ['messages', 'Hộp thư khách', 'trò chuyện chat nhắn tin trả lời khách hộp thư inbox'], ['messages', 'Gửi thông báo', 'nhắn tin thông báo sự cố liên lạc companion'], ['messages', 'Tin đã gửi', 'đã đọc thông báo'],
   ['trials', 'Tạo mã dùng thử', 'trial'], ['trials', 'Người đã kích hoạt', 'trial gia hạn dừng'], ['season', 'Sự kiện hiện tại', 'sự kiện mùa season mốc chúc mừng'],
   ['products', 'Tất cả sản phẩm', 'cửa hàng shop giá'], ['orders', 'Đơn hàng gần đây', 'paid trạng thái'], ['coupons', 'Tạo mã giảm giá', 'coupon'], ['coupons', 'Các mã hiện có', 'coupon'], ['reviews', 'Đánh giá của khách', 'review sao duyệt'],
   ['payments', 'Chuyển khoản VietQR (khách Việt Nam)', 'ngân hàng số tài khoản qr bank'], ['payments', 'Thanh toán quốc tế (mặc định cho mọi sản phẩm)', 'paypal stripe kofi'],
@@ -328,8 +328,8 @@ Object.assign(ACTIONS, { allGroup:el => { AS.allG = el.dataset.g; const q = $('a
 function aNav(tab){
   const g = aGroupOf(tab), last = store.get('a_last', {}) || {}, pend = state.compPending ? ` <span class="count">${state.compPending}</span>` : '';
   return `<div class="a-nav"><div class="a-find"><label class="sr-only" for="a-find">Tìm nhanh mục cài đặt</label><span class="a-find-ic" aria-hidden="true">⌕</span><input class="input" id="a-find" type="text" autocomplete="off" placeholder="Tìm nhanh mục cài đặt… (logo, giá, momo, FAQ)"><div class="a-find-res" id="a-find-res" hidden></div></div>
-    <nav class="a-groups" aria-label="Nhóm quản trị">${A_GROUPS.map(([k, icn, l, tabs]) => { const to = tabs.includes(last[k]) ? last[k] : tabs[0]; return `<a href="#/admin/${to}" class="${g[0] === k ? 'on' : ''}">${ic(icn, 'sm')} ${esc(l)}${k === 'people' ? pend : ''}</a>`; }).join('')}</nav>
-    ${g[3].length > 1 ? `<nav class="a-tabs" aria-label="${esc(g[2])}">${g[3].map(k => `<a href="#/admin/${k}" class="${tab === k ? 'on' : ''}">${ic(A_TABS.find(x => x[0] === k)[1], 'sm')} ${esc(A_SUB[k][0])}${k === 'members' ? pend : ''}</a>`).join('')}</nav>` : ''}
+    <nav class="a-groups" aria-label="Nhóm quản trị">${A_GROUPS.map(([k, icn, l, tabs]) => { const to = tabs.includes(last[k]) ? last[k] : tabs[0]; return `<a href="#/admin/${to}" class="${g[0] === k ? 'on' : ''}">${ic(icn, 'sm')} ${esc(l)}${k === 'people' && (state.compPending || 0) + (state.chatUnread || 0) ? ` <span class="count">${(state.compPending || 0) + (state.chatUnread || 0)}</span>` : ''}</a>`; }).join('')}</nav>
+    ${g[3].length > 1 ? `<nav class="a-tabs" aria-label="${esc(g[2])}">${g[3].map(k => `<a href="#/admin/${k}" class="${tab === k ? 'on' : ''}">${ic(A_TABS.find(x => x[0] === k)[1], 'sm')} ${esc(A_SUB[k][0])}${k === 'members' ? pend : ''}${k === 'messages' && state.chatUnread ? `<span class="count">${state.chatUnread}</span>` : ''}</a>`).join('')}</nav>` : ''}
     ${tab === 'all' ? '' : `<p class="a-desc small muted">${esc(A_SUB[tab][1])}</p>`}</div>`;
 }
 
@@ -1110,6 +1110,7 @@ function notifyNewRequest(r){                  // có người vừa bấm "Tôi
   try { if ('Notification' in window && Notification.permission === 'granted') new Notification(branding.name, { body:'Yêu cầu Companions mới: ' + who + (r.months ? ' · ' + r.months + ' tháng' : '') }); } catch (e) {}
 }
 function adminWatchRequests(){
+  adminWatchChats();
   if (reqUnsub || DEMO || !state.isAdmin) return;
   reqFirst = true;
   reqUnsub = db.collection('companion_requests').where('status', '==', 'pending').onSnapshot(sn => {
@@ -1119,7 +1120,7 @@ function adminWatchRequests(){
     if (n !== state.compPending) { state.compPending = n; render(true); }
   }, e => console.warn('requests', e.code));
 }
-function stopAdminWatch(){ if (reqUnsub) { reqUnsub(); reqUnsub = null; } state.compPending = 0; reqFirst = true; }
+function stopAdminWatch(){ if (reqUnsub) { reqUnsub(); reqUnsub = null; } state.compPending = 0; reqFirst = true; if (chatWatch) { chatWatch(); chatWatch = null; } state.chatUnread = 0; chatFirst = true; acStop(); }
 const METHOD_VI = { kofi:'Ko-fi', bank:'Chuyển khoản', paypal:'PayPal', momo:'MoMo', other:'Khác' };      // momo: chỉ để hiện đúng yêu cầu cũ, web không còn cho chọn MoMo
 /* Chuỗi điểm danh Hành trình trăng của một người, đọc từ hồ sơ users/<uid>.moon (admin đọc được): chuỗi hiện tại (còn sống nếu ngày cuối là hôm nay/hôm qua giờ VN), dài nhất, và đã đạt mốc 60 ngày chưa (cùng điều kiện với firestore.rules) */
 function moonStat(m){
@@ -1287,7 +1288,7 @@ async function tabMessages(){
     msgs = window._amDemo || (window._amDemo = [{ id:'m1', kind:'urgent', title:'Bảo trì Planner tối nay', body:'Từ 22:00 đến 22:30 Planner tạm dừng để nâng cấp.', uids:['u1', 'u2'], grp:'active', n:2, createdAt:Date.now() - 2 * 36e5 }]); }
   else try { [comps, msgs] = await Promise.all([withTimeout(getAll('companions', null, 500), 15000, 'Danh sách Người đồng hành'), withTimeout(getAll('companion_msgs', 'createdAt', 50), 15000, 'Tin đã gửi')]); } catch (e) { return A(loadError(e, 'amReload')); }
   window._amComps = comps; window._amMsgs = msgs;
-  const form = aCard('Gửi tin nhắn', `<p class="small muted">Tin hiện trong web của người nhận: nút phong bì ✉️ trên thanh trên có chấm đỏ, mở web là có dòng báo. Họ bấm vào để đọc (bạn thấy ai đã đọc) và có thể trả lời ngay dưới tin. Không gửi email ra ngoài.</p>
+  const form = aCard('Gửi thông báo', `<p class="small muted">Tin hiện trong web của người nhận: nút phong bì ✉️ trên thanh trên có chấm đỏ, mở web là có dòng báo. Họ bấm vào để đọc (bạn thấy ai đã đọc); bấm Trả lời là nhắn lại cho bạn ở Hộp thư khách phía trên. Không gửi email ra ngoài.</p>
     <div class="field"><label class="label">Gửi tới</label><div class="am-grp">${AM_GRP.map(([k, l]) => `<label class="small"><input type="radio" name="am-grp" data-change="amGrp" value="${k}" ${AM.grp === k ? 'checked' : ''}> ${esc(l)}</label>`).join('')}</div>
       ${AM.grp === 'pick' ? `<input class="input" id="am-q" placeholder="Tìm theo tên hoặc email" value="${esc(AM.q)}" autocomplete="off"><div class="am-pick" id="am-pick">${amPickRows()}</div>` : ''}
       <div class="hint" id="am-n"></div></div>
@@ -1295,7 +1296,7 @@ async function tabMessages(){
     ${fld('Tiêu đề', 'am-title', '', 'maxlength="100" placeholder="Ví dụ: Planner tạm dừng 30 phút tối nay"')}
     ${area('Nội dung', 'am-body', '', 5)}<div class="hint">Tối đa 1000 ký tự. Tin hiện đúng như bạn viết (không tự dịch), nên nếu có khách nước ngoài bạn có thể viết cả tiếng Việt và tiếng Anh.</div>
     <div class="row mt"><button class="btn primary" data-act="amSend">${ic('mail', 'sm')} Gửi tin</button></div>`);
-  A(form + '<div id="am-list"></div>'); amCount(); amList();
+  A(aCard('Hộp thư khách', '<p class="small muted">Khách nhắn cho bạn, bạn trả lời ngay tại đây. Bấm vào tên để mở cuộc trò chuyện. Khách thấy trả lời ở nút phong bì ✉️ trên thanh trên.</p><div id="am-chat"></div>') + form + '<div id="am-list"></div>'); amCount(); amList(); acStart();
   const q = $('am-q'); if (q) q.addEventListener('input', () => { AM.q = q.value; $('am-pick').innerHTML = amPickRows(); });
 }
 function amList(){
@@ -1313,11 +1314,71 @@ function amReadsHTML(m, reads){
   return `${reads.sort((a, b) => tsMs(b.repliedAt || b.at) - tsMs(a.repliedAt || a.at)).map(x => `<div class="ord-row"><div><b>${esc(x.name || who(x.id))}</b> <span class="small faint">đọc lúc ${esc(dateStr(x.at))}</span>${x.reply ? `<div class="small" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px">💬 ${esc(x.reply)} <span class="faint">(${esc(dateStr(x.repliedAt))})</span></div>` : ''}</div></div>`).join('')}
     ${not.length ? `<p class="small muted mt-s">Chưa đọc (${not.length}): ${not.map(id => esc(who(id))).join(', ')}</p>` : reads.length ? '<p class="small muted mt-s">Mọi người đã đọc ✔</p>' : ''}`;
 }
+/* Hộp thư khách (trò chuyện hai chiều): chats/<uid> + chats/<uid>/m/<id>, xem core.js → IB và firestore.rules. Chỉ nghe khi đang mở tab Tin nhắn. */
+const AC = { list:[], unsub:null, cur:'', msgs:[], munsub:null, draft:'', ready:false };
+const acName = c => (c && (c.name || c.email)) || ((amComps().find(x => x.id === AC.cur) || {}).name) || AC.cur;
+function acStop(){ if (AC.unsub) { AC.unsub(); AC.unsub = null; } if (AC.munsub) { AC.munsub(); AC.munsub = null; } AC.ready = false; }
+function acStart(){
+  if (DEMO) { if (!AC.ready) { AC.list = window._acDemo || (window._acDemo = [{ id:'u2', name:'Daniel', email:'d@mail.com', lastText:'Planner của mình hôm qua không lưu được việc mới…', lastBy:'u', lastAt:Date.now() - 6e5, unreadA:1 }, { id:'u1', name:'Linh', email:'linh@mail.com', lastText:'Cảm ơn bạn nhiều!', lastBy:'u', lastAt:Date.now() - 9e6, unreadA:0 }]); AC.ready = true; } acRender(); return; }
+  if (AC.unsub) return acRender();
+  AC.unsub = db.collection('chats').orderBy('lastAt', 'desc').limit(50).onSnapshot(sn => {
+    if (!$('am-chat')) return acStop();                                    // đã rời tab
+    AC.list = sn.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:'estimate' }) })); AC.ready = true;
+    const c = AC.list.find(x => x.id === AC.cur); if (c && +c.unreadA && !document.hidden) db.collection('chats').doc(c.id).update({ unreadA:0 }).catch(() => {});
+    acRender();
+  }, e => { console.warn('chats', e.code); AC.unsub = null; const b = $('am-chat'); if (b) b.innerHTML = `<p class="small" style="color:var(--danger)">Không tải được hộp thư (${esc(e.code || '')}). Bạn đã dán firestore.rules mới chưa?</p>`; });
+}
+function acOpen(uid){
+  AC.cur = uid; AC.msgs = []; AC.draft = ''; if (AC.munsub) { AC.munsub(); AC.munsub = null; }
+  if (DEMO) { AC.msgs = uid === 'u2' ? [{ id:'1', by:'u', text:'Chào bạn, Planner của mình hôm qua không lưu được việc mới, bạn xem giúp mình với.', at:Date.now() - 6e5 }] : uid === 'u1' ? [{ id:'2', by:'a', text:'Chào Linh, gói của bạn đã được gia hạn nhé.', at:Date.now() - 1e7 }, { id:'3', by:'u', text:'Cảm ơn bạn nhiều!', at:Date.now() - 9e6 }] : []; const c = AC.list.find(x => x.id === uid); if (c) c.unreadA = 0; acRender(); return; }
+  AC.munsub = db.collection('chats').doc(uid).collection('m').orderBy('at').limitToLast(200).onSnapshot(sn => { if (!$('am-chat')) return acStop(); AC.msgs = sn.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:'estimate' }) })); acRender(); }, e => console.warn('chat msgs', e.code));
+  const c = AC.list.find(x => x.id === uid); if (c && +c.unreadA) db.collection('chats').doc(uid).update({ unreadA:0 }).catch(() => {});
+  acRender();
+}
+function acRender(){
+  const box = $('am-chat'); if (!box) return;
+  const ta = $('ac-t'); if (ta) AC.draft = ta.value; const focus = ta && document.activeElement === ta;
+  const when = ts => { const d = DT.fromMillis(tsMs(ts)).setZone('Asia/Ho_Chi_Minh'); return d.hasSame(DT.now().setZone('Asia/Ho_Chi_Minh'), 'day') ? d.toFormat('HH:mm') : d.toFormat('dd/MM HH:mm'); };
+  const rows = AC.list.length ? AC.list.map(c => `<button type="button" class="am-chat-row${AC.cur === c.id ? ' on' : ''}" data-act="acOpen" data-id="${esc(c.id)}"><span style="flex:1;min-width:0"><b>${esc(c.name || c.email || c.id)}</b> <span class="small faint">${esc(when(c.lastAt))}</span><div class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.lastBy === 'a' ? 'Bạn: ' : ''}${esc(c.lastText || '')}</div></span>${+c.unreadA ? `<span class="ib-n">${+c.unreadA}</span>` : ''}</button>`).join('')
+    : `<p class="small muted">${AC.ready ? 'Chưa có khách nào nhắn. Người đồng hành bấm nút phong bì ✉️ trên thanh trên để nhắn cho bạn.' : 'Đang tải…'}</p>`;
+  const c = AC.list.find(x => x.id === AC.cur);
+  const conv = AC.cur ? `<div class="mt" style="border-top:1px solid var(--line);padding-top:12px"><div class="row between"><b>${esc(acName(c))}</b><button class="btn ghost sm" data-act="acClose">Đóng</button></div>
+    <div class="ib-log" id="ac-log">${AC.msgs.length ? AC.msgs.map(m => `<div class="ib-msg ${m.by === 'a' ? 'me' : 'them'}"><div class="ib-bub">${esc(m.text || '').replace(/\n/g, '<br>')}</div><span class="ib-at faint">${esc(when(m.at))}</span></div>`).join('') : '<p class="small muted ib-empty-chat">Chưa có tin nào. Tin bạn gửi sẽ hiện ở mục Trò chuyện trong hộp thư của khách.</p>'}</div>
+    <form class="ib-send" data-form="acSend"><textarea class="textarea" id="ac-t" maxlength="1000" rows="2" placeholder="Trả lời ${esc(acName(c))}… (Ctrl + Enter để gửi)">${esc(AC.draft)}</textarea><button class="btn primary" type="submit">${ic('arrow', 'sm')} Gửi</button></form></div>` : '';
+  box.innerHTML = `<div style="max-height:320px;overflow:auto">${rows}</div>${conv}`;
+  const lg = $('ac-log'); if (lg) lg.scrollTop = lg.scrollHeight; const t2 = $('ac-t'); if (t2 && focus) { t2.focus(); t2.setSelectionRange(t2.value.length, t2.value.length); }
+}
+FORMS.acSend = async f => {
+  const ta = f.querySelector('textarea'), text = (ta.value || '').trim().slice(0, 1000), uid = AC.cur, btn = f.querySelector('button'); if (!text || !uid) return;
+  const c = AC.list.find(x => x.id === uid), comp = amComps().find(x => x.id === uid) || {};
+  if (DEMO) { AC.msgs.push({ id:'x' + Date.now(), by:'a', text, at:Date.now() }); if (c) Object.assign(c, { lastText:text, lastBy:'a', lastAt:Date.now() }); AC.draft = ''; ta.value = ''; return acRender(); }
+  btn.disabled = true;
+  try { const b = db.batch(), ref = db.collection('chats').doc(uid);
+    b.set(ref, { ...(c ? {} : { name:comp.name || '', email:comp.email || '' }), lastAt:TS(), lastBy:'a', lastText:text.slice(0, 140), unreadU:firebase.firestore.FieldValue.increment(1), unreadA:0, aAt:TS() }, { merge:true });
+    b.set(ref.collection('m').doc(), { by:'a', text, at:TS() }); await b.commit(); AC.draft = ''; ta.value = '';
+  } catch (e) { fail(e); }
+  btn.disabled = false;
+};
+Object.assign(ACTIONS, { acOpen: el => acOpen(el.dataset.id), acClose: () => { AC.cur = ''; if (AC.munsub) { AC.munsub(); AC.munsub = null; } acRender(); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target && e.target.id === 'ac-t') { e.preventDefault(); const f = e.target.form; if (f) f.requestSubmit ? f.requestSubmit() : FORMS.acSend(f); } });
+/* Báo admin khi khách nhắn (đang mở web ở bất kỳ trang nào): số hội thoại có tin chưa đọc hiện ở menu Admin và tab Tin nhắn */
+let chatWatch = null, chatFirst = true;
+function adminWatchChats(){
+  if (chatWatch || DEMO || !state.isAdmin) return;
+  chatWatch = db.collection('chats').where('unreadA', '>', 0).onSnapshot(sn => {
+    const n = sn.size;
+    if (chatFirst) { chatFirst = false; if (n) toast(`Có ${n} khách nhắn tin chưa đọc`); }
+    else (sn.docChanges ? sn.docChanges() : []).forEach(ch => { if (ch.type === 'removed') return; const d = ch.doc.data(); if (d.lastBy !== 'u' || (route.args[0] === 'messages' && AC.cur === ch.doc.id && !document.hidden)) return;
+      toast(`✉️ ${d.name || d.email || 'Khách'}: ${String(d.lastText || '').slice(0, 80)}`, 5000); try { if (typeof soundPlay === 'function') soundPlay('admin'); } catch (e) {}
+      try { if (document.hidden && window.Notification && Notification.permission === 'granted') new Notification('Tin nhắn mới · ' + (d.name || d.email || 'Khách'), { body:String(d.lastText || ''), tag:'chat-' + ch.doc.id, icon:'icons/icon-192.png' }); } catch (e) {} });
+    if (n !== state.chatUnread) { state.chatUnread = n; renderChrome(); }                    // menu Admin bên trái; số trên tab cập nhật lần vẽ tab sau (không vẽ lại trang admin để khỏi mất chữ đang gõ)
+  }, e => console.warn('chat watch', e.code));
+}
 CHANGES.amGrp = el => { AM.grp = el.value; AM.kind = val('am-kind') || AM.kind; const t0 = val('am-title'), b0 = ($('am-body') || {}).value || ''; tabMessages().then(() => { if ($('am-title')) $('am-title').value = t0; if ($('am-body')) $('am-body').value = b0; }); };
 CHANGES.amPick = el => { if (el.checked) AM.pick.add(el.dataset.id); else AM.pick.delete(el.dataset.id); amCount(); };
 Object.assign(ACTIONS, {
   amReload: () => tabMessages(),
-  msgTo: el => { AM.grp = 'pick'; AM.pick = new Set([el.dataset.id]); AM.q = ''; location.hash = '#/admin/messages'; },
+  msgTo: el => { AC.cur = ''; location.hash = '#/admin/messages'; setTimeout(() => acOpen(el.dataset.id), 400); },
   amSend: async el => {
     const title = val('am-title').slice(0, 100), body = (($('am-body') || {}).value || '').trim().slice(0, 1000), kind = val('am-kind') || 'info', uids = [...new Set(amTargets().map(c => c.id))];
     if (!title || !body) return toast('Nhập tiêu đề và nội dung');

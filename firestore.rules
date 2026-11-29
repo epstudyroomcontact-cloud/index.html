@@ -332,8 +332,8 @@ service cloud.firestore {
     match /companion_msgs/{id} {
       allow read: if isAdmin() || msgFor(resource.data);
       allow write: if isAdmin();
-      // Đã đọc / trả lời: người nhận ghi đúng tài liệu của mình (id = uid), giờ máy chủ; trả lời tối đa 500 ký tự. Admin đọc để biết ai đã đọc.
-      // Không sửa được giờ đọc hay tên sau khi tạo; chỉ sửa được câu trả lời. Không xoá được (admin xoá cả tin là xong).
+      // Đã đọc: người nhận ghi đúng tài liệu của mình (id = uid), giờ máy chủ. Admin đọc để biết ai đã đọc. Không sửa / xoá được (admin xoá cả tin là xong).
+      // (Trả lời một tin thì đi vào hội thoại chats/<uid> bên dưới.)
       match /reads/{uid} {
         allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
         allow list, delete: if isAdmin();
@@ -342,11 +342,49 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['at', 'name'])
           && request.resource.data.at == request.time
           && request.resource.data.name is string && request.resource.data.name.size() <= 100;
-        allow update: if signedIn() && request.auth.uid == uid
-          && msgFor(get(/databases/$(database)/documents/companion_msgs/$(id)).data)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply', 'repliedAt'])
-          && request.resource.data.reply is string && request.resource.data.reply.size() > 0 && request.resource.data.reply.size() <= 500
-          && request.resource.data.repliedAt == request.time;
+      }
+    }
+
+    // Hội thoại hai chiều khách ↔ admin: mỗi khách đúng MỘT hội thoại chats/<uid>, tin nằm trong chats/<uid>/m/<id> = { by:'u'|'a', text, at }.
+    // chats/<uid> = { name, email, lastAt, lastBy, lastText, unreadA (tin khách admin chưa đọc), unreadU (tin admin khách chưa đọc), uAt, aAt, dayStart, dayN }.
+    // Ai được nhắn: Người đồng hành (có companions/<uid>, kể cả đã hết hạn), hoặc người admin đã nhắn trước (aAt có giá trị).
+    // Chống spam: mỗi tin cách nhau ít nhất 5 giây, tối đa 30 tin mỗi 24 giờ, mỗi tin tối đa 1000 ký tự. Khách không sửa / xoá được tin đã gửi; admin xoá được.
+    function chatOld() { return resource == null ? {} : resource.data; }
+    function chatSendOk(uid) {
+      let n = request.resource.data;
+      let o = chatOld();
+      let fresh = o.get('dayStart', null) == null || request.time >= o.get('dayStart', request.time) + duration.value(1, 'd');
+      return n.keys().hasOnly(['name', 'email', 'lastAt', 'lastBy', 'lastText', 'unreadA', 'unreadU', 'uAt', 'aAt', 'dayStart', 'dayN'])
+        && (exists(/databases/$(database)/documents/companions/$(uid)) || o.get('aAt', null) != null)
+        && n.uAt == request.time && n.lastAt == request.time && n.lastBy == 'u'
+        && (o.get('uAt', null) == null || request.time > o.get('uAt', request.time) + duration.value(5, 's'))
+        && n.lastText is string && n.lastText.size() <= 140
+        && n.name is string && n.name.size() <= 100
+        && n.get('email', '') == request.auth.token.get('email', '')
+        && n.unreadA == o.get('unreadA', 0) + 1
+        && n.get('unreadU', 0) == o.get('unreadU', 0)
+        && n.get('aAt', null) == o.get('aAt', null)
+        && (fresh ? (n.dayStart == request.time && n.dayN == 1)
+                  : (n.dayStart == o.dayStart && n.dayN == o.get('dayN', 0) + 1 && n.dayN <= 30));
+    }
+    match /chats/{uid} {
+      allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow list, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && (chatSendOk(uid)
+                || (resource != null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unreadU']) && request.resource.data.unreadU == 0)));   // khách đánh dấu đã đọc
+      match /m/{mid} {
+        allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow update, delete: if isAdmin();
+        // Tin của khách phải ghi CÙNG LÚC (batch) với cập nhật chats/<uid> qua chatSendOk ở trên: giờ uAt của hội thoại sau khi ghi phải đúng bằng giờ tin này
+        allow create: if isAdmin()
+          || (signedIn() && request.auth.uid == uid
+              && request.resource.data.keys().hasOnly(['by', 'text', 'at'])
+              && request.resource.data.by == 'u'
+              && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 1000
+              && request.resource.data.at == request.time
+              && getAfter(/databases/$(database)/documents/chats/$(uid)).data.get('uAt', null) == request.time);
       }
     }
 
