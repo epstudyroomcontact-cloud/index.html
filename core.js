@@ -1236,7 +1236,8 @@ const IB_DAYS = 30;   // thông báo cũ hơn số ngày này không tải nữa
 const IB = { dm:[], read:new Set(), unsub:[], key:'', ready:false, seen:new Set(), open:'', chat:null, chatReady:false, msgs:[], msgUnsub:null, tab:'', sentAt:0, draft:'' };
 const ibHasComp = () => !!(state.companion || state.companionUntil || state.companionSince);
 const ibVerified = () => !!(state.user && state.user.emailVerified);
-const ibCanChat = () => ibHasComp() || ibVerified() || !!(IB.chat && IB.chat.aAt);   // ai cũng nhắn được, người chưa là Người đồng hành cần xác minh email (chống tạo tài khoản ảo để spam)
+const ibBlocked = () => !!(IB.chat && IB.chat.blocked);
+const ibCanChat = () => !ibBlocked() && (ibHasComp() || ibVerified() || !!(IB.chat && IB.chat.aAt));   // ai cũng nhắn được, người chưa là Người đồng hành cần xác minh email (chống tạo tài khoản ảo để spam)
 const ibCap = () => ibHasComp() ? 30 : 10;                                            // số tin tối đa mỗi 24 giờ (khớp firestore.rules)
 const ibChatFlag = () => 'ibchat_' + (state.user ? state.user.uid : '');               // máy này biết tài khoản đã có cuộc trò chuyện: mở web thì nghe trả lời của admin
 const ibList = () => IB.dm.slice().sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)).slice(0, 50);
@@ -1324,12 +1325,12 @@ function ibChatHTML(){
   const name = esc(branding.name || 'Ép Study Room');
   const log = IB.msgs.length ? IB.msgs.map(m => `<div class="ib-msg ${m.by === 'u' ? 'me' : 'them'}"><div class="ib-bub">${m.by !== 'u' ? `<b class="ib-from">${name}${m.by === 'auto' ? ` · <span class="ib-auto">${esc(t('ib_auto'))}</span>` : ''}</b>` : ''}${esc(m.text || '').replace(/\n/g, '<br>')}</div><span class="ib-at faint">${esc(ibWhen(m.at))}</span></div>`).join('')
     : `<p class="small muted ib-empty-chat">${esc(t('ib_chat_empty'))}</p>`;
-  return `<div class="ib-log" id="ib-log">${log}</div>${ibCanChat() ? `<form class="ib-send" data-form="ibChat"><label class="sr-only" for="ib-chat-t">${esc(t('ib_chat_ph'))}</label><textarea class="textarea" id="ib-chat-t" maxlength="1000" rows="2" placeholder="${esc(t('ib_chat_ph'))}">${esc(IB.draft)}</textarea><button class="btn primary" type="submit" aria-label="${esc(t('ib_send'))}">${ic('arrow', 'sm')} <span>${esc(t('ib_send'))}</span></button></form><p class="small faint ib-hint">${esc(t('ib_chat_hint'))}</p>` : `<div class="limit-box small mt-s">${esc(t('ib_verify'))} <button type="button" class="btn secondary sm" data-act="resendVerify">${ic('mail', 'sm')} ${esc(t('ib_verify_btn'))}</button></div>`}`;
+  return `<div class="ib-log" id="ib-log">${log}</div>${ibCanChat() ? `<form class="ib-send" data-form="ibChat"><label class="sr-only" for="ib-chat-t">${esc(t('ib_chat_ph'))}</label><textarea class="textarea" id="ib-chat-t" maxlength="1000" rows="2" placeholder="${esc(t('ib_chat_ph'))}">${esc(IB.draft)}</textarea><button class="btn primary" type="submit" aria-label="${esc(t('ib_send'))}">${ic('arrow', 'sm')} <span>${esc(t('ib_send'))}</span></button></form><p class="small faint ib-hint">${esc(t('ib_chat_hint'))}</p>` : ibBlocked() ? `<div class="limit-box small mt-s">${esc(t('ib_blocked'))}</div>` : `<div class="limit-box small mt-s">${esc(t('ib_verify'))} <button type="button" class="btn secondary sm" data-act="resendVerify">${ic('mail', 'sm')} ${esc(t('ib_verify_btn'))}</button></div>`}`;
 }
 function ibRender(){
   const box = $('ib-box'); if (!box) return;
   const ta = $('ib-chat-t'); if (ta) IB.draft = ta.value; const hadFocus = ta && document.activeElement === ta;
-  const showChat = ibCanChat() || IB.msgs.length, showNews = ibList().length > 0;
+  const showChat = ibCanChat() || IB.msgs.length || ibBlocked(), showNews = ibList().length > 0;
   if (!IB.tab || (IB.tab === 'chat' && !showChat) || (IB.tab === 'news' && !showNews)) IB.tab = showNews && (ibNewsUnread() || !showChat) ? 'news' : 'chat';
   const cn = ibChatUnread(), nn = ibNewsUnread(), tabB = (k, label, n) => `<button type="button" role="tab" class="ib-tab${IB.tab === k ? ' on' : ''}" data-act="ibTab" data-tab="${k}" aria-selected="${IB.tab === k}">${esc(label)}${n ? `<span class="ib-n">${n}</span>` : ''}</button>`;
   box.innerHTML = `${showChat && showNews ? `<div class="ib-tabs" role="tablist">${tabB('chat', t('ib_tab_chat'), cn)}${tabB('news', t('ib_tab_news'), nn)}</div>` : ''}

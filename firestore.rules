@@ -357,6 +357,7 @@ service cloud.firestore {
       let o = chatOld();
       let fresh = o.get('dayStart', null) == null || request.time >= o.get('dayStart', request.time) + duration.value(1, 'd');
       return n.keys().hasOnly(['name', 'email', 'lastAt', 'lastBy', 'lastText', 'unreadA', 'unreadU', 'uAt', 'aAt', 'dayStart', 'dayN'])
+        && o.get('blocked', false) != true                                  // admin đã chặn: không gửi được nữa (không tốn thêm lượt đọc, dùng chính tài liệu hội thoại)
         && (exists(/databases/$(database)/documents/companions/$(uid)) || o.get('aAt', null) != null || request.auth.token.get('email_verified', false) == true)
         && n.uAt == request.time && n.lastAt == request.time && n.lastBy == 'u'
         && (o.get('uAt', null) == null || request.time > o.get('uAt', request.time) + duration.value(5, 's'))

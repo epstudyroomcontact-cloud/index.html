@@ -1349,10 +1349,10 @@ function acRender(){
   const box = $('am-chat'); if (!box) return;
   const ta = $('ac-t'); if (ta) AC.draft = ta.value; const focus = ta && document.activeElement === ta;
   const when = ts => { const d = DT.fromMillis(tsMs(ts)).setZone('Asia/Ho_Chi_Minh'); return d.hasSame(DT.now().setZone('Asia/Ho_Chi_Minh'), 'day') ? d.toFormat('HH:mm') : d.toFormat('dd/MM HH:mm'); };
-  const rows = AC.list.length ? AC.list.map(c => `<button type="button" class="am-chat-row${AC.cur === c.id ? ' on' : ''}" data-act="acOpen" data-id="${esc(c.id)}"><span style="flex:1;min-width:0"><b>${esc(c.name || c.email || c.id)}</b> <span class="small faint">${esc(when(c.lastAt))}</span><div class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.lastBy === 'a' ? 'Bạn: ' : ''}${esc(c.lastText || '')}</div></span>${+c.unreadA ? `<span class="ib-n">${+c.unreadA}</span>` : ''}</button>`).join('')
-    : `<p class="small muted">${AC.ready ? 'Chưa có khách nào nhắn. Người đồng hành bấm nút phong bì ✉️ trên thanh trên để nhắn cho bạn.' : 'Đang tải…'}</p>`;
+  const rows = AC.list.length ? AC.list.map(c => `<button type="button" class="am-chat-row${AC.cur === c.id ? ' on' : ''}" data-act="acOpen" data-id="${esc(c.id)}"><span style="flex:1;min-width:0"><b>${esc(c.name || c.email || c.id)}</b> <span class="small faint">${esc(when(c.lastAt))}</span><div class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.lastBy === 'a' ? 'Bạn: ' : ''}${esc(c.lastText || '')}</div></span>${c.blocked ? '<span class="small" style="color:var(--danger)" title="Đã chặn">🚫</span>' : ''}${+c.unreadA ? `<span class="ib-n">${+c.unreadA}</span>` : ''}</button>`).join('')
+    : `<p class="small muted">${AC.ready ? 'Chưa có khách nào nhắn. Khách bấm nút phong bì ✉️ trên thanh trên để nhắn cho bạn.' : 'Đang tải…'}</p>`;
   const c = AC.list.find(x => x.id === AC.cur);
-  const conv = AC.cur ? `<div class="mt" style="border-top:1px solid var(--line);padding-top:12px"><div class="row between"><b>${esc(acName(c))}</b><button class="btn ghost sm" data-act="acClose">Đóng</button></div>
+  const conv = AC.cur ? `<div class="mt" style="border-top:1px solid var(--line);padding-top:12px"><div class="row between"><b>${esc(acName(c))}${c && c.blocked ? ' <span class="small" style="color:var(--danger)">· đã chặn</span>' : ''}</b><span class="row" style="gap:6px"><button class="btn ghost sm" data-act="acBlock" title="${c && c.blocked ? 'Cho khách này nhắn lại' : 'Khách này không gửi tin cho bạn được nữa (bạn vẫn nhắn cho họ được)'}">${c && c.blocked ? 'Bỏ chặn' : '🚫 Chặn'}</button><button class="btn ghost sm" data-act="acClose">Đóng</button></span></div>
     <div class="ib-log" id="ac-log">${AC.msgs.length ? AC.msgs.map(m => `<div class="ib-msg ${m.by === 'u' ? 'them' : 'me'}"><div class="ib-bub">${m.by === 'auto' ? '<b class="ib-from" style="color:inherit;opacity:.8">Tin tự động</b>' : ''}${esc(m.text || '').replace(/\n/g, '<br>')}</div><span class="ib-at faint">${esc(when(m.at))}</span></div>`).join('') : '<p class="small muted ib-empty-chat">Chưa có tin nào. Tin bạn gửi sẽ hiện ở mục Trò chuyện trong hộp thư của khách.</p>'}</div>
     <form class="ib-send" data-form="acSend"><textarea class="textarea" id="ac-t" maxlength="1000" rows="2" placeholder="Trả lời ${esc(acName(c))}… (Ctrl + Enter để gửi)">${esc(AC.draft)}</textarea><button class="btn primary" type="submit">${ic('arrow', 'sm')} Gửi</button></form></div>` : '';
   box.innerHTML = `<div style="max-height:320px;overflow:auto">${rows}</div>${conv}`;
@@ -1369,7 +1369,16 @@ FORMS.acSend = async f => {
   } catch (e) { fail(e); }
   btn.disabled = false;
 };
-Object.assign(ACTIONS, { acOpen: el => acOpen(el.dataset.id), acClose: () => { AC.cur = ''; if (AC.munsub) { AC.munsub(); AC.munsub = null; } acRender(); } });
+/* Chặn / bỏ chặn: ghi cờ blocked lên chính chats/<uid> (rules đọc sẵn tài liệu này khi khách gửi, nên không tốn thêm lượt đọc nào) */
+async function acBlock(){
+  const uid = AC.cur; if (!uid) return; const c = AC.list.find(x => x.id === uid), on = !(c && c.blocked);
+  if (DEMO) { if (c) c.blocked = on; toast(on ? 'Đã chặn. Khách này không gửi tin được nữa.' : 'Đã bỏ chặn.'); return acRender(); }
+  try { const comp = amComps().find(x => x.id === uid) || {};
+    await db.collection('chats').doc(uid).set(on ? { ...(c ? {} : { name:comp.name || '', email:comp.email || '', lastAt:TS() }), blocked:true, blockedAt:TS(), unreadA:0 } : { blocked:firebase.firestore.FieldValue.delete(), blockedAt:firebase.firestore.FieldValue.delete() }, { merge:true });
+    toast(on ? 'Đã chặn. Khách này không gửi tin được nữa.' : 'Đã bỏ chặn.');
+  } catch (e) { fail(e); }
+}
+Object.assign(ACTIONS, { acBlock, acOpen: el => acOpen(el.dataset.id), acClose: () => { AC.cur = ''; if (AC.munsub) { AC.munsub(); AC.munsub = null; } acRender(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target && e.target.id === 'ac-t') { e.preventDefault(); const f = e.target.form; if (f) f.requestSubmit ? f.requestSubmit() : FORMS.acSend(f); } });
 /* Báo admin khi khách nhắn (đang mở web ở bất kỳ trang nào): số hội thoại có tin chưa đọc hiện ở menu Admin và tab Tin nhắn */
 let chatWatch = null, chatFirst = true;
