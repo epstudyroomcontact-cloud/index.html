@@ -7,6 +7,9 @@
 // Khách đã bật "Giảm chuyển động" (⚙️): bật ngay từ đầu để màn chờ lúc mở web cũng đứng yên (core.js applyLook giữ tiếp)
 try { if (JSON.parse(localStorage.getItem('ep_calm'))) document.documentElement.setAttribute('data-calm', '1'); } catch (e) {}
 try { if (JSON.parse(localStorage.getItem('ep_motion')) === 'on') document.documentElement.setAttribute('data-motion', 'on'); } catch (e) {}   // khách chọn vẫn hiện hiệu ứng dù máy tắt animation: màn chờ cũng chạy
+// Chống clickjacking: GitHub Pages không gửi được header chặn nhúng (X-Frame-Options), nên nếu trang bị nhúng vào khung (iframe) của web lạ
+// thì ẩn ngay và thử mở lại trang ở cửa sổ chính, để kẻ xấu không phủ lớp trong suốt lừa khách (hoặc admin) bấm nút.
+try { if (window.top !== window.self) { document.documentElement.style.display = 'none'; try { window.top.location.href = window.self.location.href; } catch (e) {} } } catch (e) { document.documentElement.style.display = 'none'; }
 (function(){
   var errs = [], KEY = 'ep_heal';
   var tag = function(e){ return (e && (e.message || e.reason && (e.reason.message || e.reason))) || 'error'; };
