@@ -330,7 +330,9 @@ service cloud.firestore {
     // Người nhận chốt lúc gửi trong danh sách uids: mỗi người chỉ đọc (và liệt kê, với truy vấn uids array-contains <uid của mình>) tin có tên mình.
     function msgFor(m) { return signedIn() && request.auth.uid in m.uids; }
     match /companion_msgs/{id} {
-      allow read: if isAdmin() || msgFor(resource.data);
+      // Chống đọc tràn lan: khách chỉ được lấy tối đa 30 tin mỗi lần truy vấn (web lấy đúng 30)
+      allow get: if isAdmin() || msgFor(resource.data);
+      allow list: if isAdmin() || (msgFor(resource.data) && request.query.limit != null && request.query.limit <= 30);
       allow write: if isAdmin();
       // Đã đọc: người nhận ghi đúng tài liệu của mình (id = uid), giờ máy chủ. Admin đọc để biết ai đã đọc. Không sửa / xoá được (admin xoá cả tin là xong).
       // (Trả lời một tin thì đi vào hội thoại chats/<uid> bên dưới.)
@@ -375,7 +377,8 @@ service cloud.firestore {
             && (chatSendOk(uid)
                 || (resource != null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unreadU']) && request.resource.data.unreadU == 0)));   // khách đánh dấu đã đọc
       match /m/{mid} {
-        allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow get: if isAdmin() || (signedIn() && request.auth.uid == uid);
+        allow list: if isAdmin() || (signedIn() && request.auth.uid == uid && request.query.limit != null && request.query.limit <= 50);   // web lấy 40 tin gần nhất
         allow update, delete: if isAdmin();
         // Tin của khách phải ghi CÙNG LÚC (batch) với cập nhật chats/<uid> qua chatSendOk ở trên: giờ uAt của hội thoại sau khi ghi phải đúng bằng giờ tin này
         allow create: if isAdmin()

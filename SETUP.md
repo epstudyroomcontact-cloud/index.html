@@ -666,6 +666,13 @@ Làm một lần, sau đó mỗi buổi chỉ cần bấm Start Streaming trong 
 - **Tiết kiệm Firebase:** không ghi gì trong lúc kéo. Thả trong tuần đang mở thì gộp vào lần lưu sẵn có (nhiều lần thả trong nửa giây = 1 lần ghi). Thả sang tuần khác ở lịch tháng: 1 lần ghi gộp (batch) cho cả hai tuần. Lịch tháng đọc mỗi tuần 1 lần và dùng chung với thống kê tháng. Vẫn là `users/<uid>/planner/<tuần>` nên **không cần dán lại `firestore.rules`**.
 - Xem thử: `?demo=1&as=admin#/planner`. Chữ đủ 8 ngôn ngữ: en/vi cuối `planner.js` (tìm `pl_dnd_hint`), 6 ngôn ngữ còn lại trong `planner-i18n.js` (`X7`). Phiên bản file v=248.
 
+### 22.bb. Tin nhắn tốn ít lượt đọc hơn (KHÔNG cần dán luật mới, nên tạo 1 chỉ mục)
+- Khách **không phải Người đồng hành** giờ không đọc gì của hộp thư (trước đây mỗi lần mở web tốn 2 lượt).
+- Khách chỉ tải **thông báo trong 30 ngày gần nhất** (tối đa 30 tin), nên thông báo cũ không còn làm tốn lượt mỗi lần mở web. Thông báo cũ hơn 30 ngày khách không thấy nữa; trò chuyện không bị ảnh hưởng.
+- Trò chuyện tải 40 tin gần nhất (phía bạn 50 tin), danh sách hộp thư khách 30 cuộc, "Tin đã gửi" 20 tin gần nhất. Tab Tin nhắn nhớ danh sách Người đồng hành 5 phút: đổi nhóm người nhận hay quay lại tab không đọc lại.
+- **Tạo chỉ mục (làm 1 lần, khoảng 1 phút):** Firebase → **Firestore Database** → tab **Indexes** → **Composite** → **Create index** → Collection ID `companion_msgs`; trường 1 `uids` chọn **Arrays**; trường 2 `createdAt` chọn **Descending**; Query scope **Collection** → **Create**. Đợi trạng thái thành **Enabled**. Chưa tạo thì web vẫn chạy (tự dùng cách cũ, khách vẫn thấy tin), chỉ là chưa tiết kiệm phần thông báo. Cấu hình này cũng có trong file `firestore.indexes.json`.
+- Phiên bản file lên v=253.
+
 ### 22.ba. Tin nhắn: trò chuyện qua lại với khách + thông báo cho Người đồng hành (CẦN dán lại `firestore.rules`)
 - **Trò chuyện hai chiều.** Người đồng hành bấm nút **phong bì ✉️** trên thanh trên → tab **Trò chuyện** để nhắn cho bạn bất cứ lúc nào (không cần chờ bạn nhắn trước). Bạn trả lời ở **Admin → Thành viên & Người đồng hành → Tin nhắn → Hộp thư khách**: danh sách khách đã nhắn (mới nhất trên cùng, có số tin chưa đọc), bấm tên để mở cuộc trò chuyện và trả lời. Hai bên đều thấy toàn bộ lịch sử.
 - Khi khách nhắn mà bạn đang mở web (trang nào cũng được), bạn thấy dòng báo kèm tiếng chuông admin, và số tin chưa đọc hiện ở menu **Trang quản trị**. Khách thấy số tin chưa đọc trên nút phong bì và dòng báo "Ép Study Room vừa trả lời bạn".

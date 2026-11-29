@@ -601,6 +601,7 @@ async function refreshCompanion(force){
     store.set('comp_' + u.uid, { t:Date.now(), v:state.companion, u:state.companionUntil, s:state.companionSince });
     try { const r = await db.collection('companion_requests').doc(u.uid).get(); state.compReq = r.exists ? r.data() : null; } catch (e) {}     // cả Companion còn hạn: để biết đã gửi yêu cầu gia hạn chưa
   } catch (e) { console.warn('companion check', e.code); }
+  ibStart();                                                         // vừa thành Người đồng hành: bật hộp thư
   return before !== sig();
 }
 function doRender(){
@@ -1231,6 +1232,7 @@ window.addEventListener('hashchange', () => { document.body.classList.remove('na
    Khách nhắn được nếu là Người đồng hành (kể cả đã hết hạn) hoặc admin đã nhắn trước. Mỗi tin cách nhau ≥ 5 giây, ≤ 30 tin / 24 giờ, ≤ 1000 ký tự.
    Nút phong bì ở thanh trên chỉ hiện khi tài khoản có thông báo hoặc nhắn được với admin.
    ========================================================= */
+const IB_DAYS = 30;   // thông báo cũ hơn số ngày này không tải nữa (tiết kiệm lượt đọc)
 const IB = { dm:[], read:new Set(), unsub:[], key:'', ready:false, seen:new Set(), open:'', chat:null, chatReady:false, msgs:[], msgUnsub:null, tab:'', sentAt:0, draft:'' };
 const ibHasComp = () => !!(state.companion || state.companionUntil || state.companionSince);
 const ibCanChat = () => ibHasComp() || !!(IB.chat && IB.chat.aAt);
@@ -1242,7 +1244,7 @@ const ibChatRef = () => db.collection('chats').doc(state.user.uid);
 function ibStop(){ IB.unsub.forEach(f => { try { f(); } catch (e) {} }); IB.unsub = []; ibMsgStop(); IB.dm = []; IB.ready = false; IB.key = ''; IB.seen = new Set(); IB.chat = null; IB.chatReady = false; IB.msgs = []; ibDot(); }
 function ibMsgStop(){ if (IB.msgUnsub) { try { IB.msgUnsub(); } catch (e) {} IB.msgUnsub = null; } }
 function ibStart(){
-  const u = state.user, key = u && !state.isAdmin ? u.uid + '|' + ibHasComp() : '';
+  const u = state.user, key = u && !state.isAdmin && (ibHasComp() || DEMO) ? u.uid : '';   // tiết kiệm lượt đọc: chỉ Người đồng hành mới nghe hộp thư (admin chỉ nhắn / gửi thông báo cho Người đồng hành)
   if (key === IB.key) return; ibStop(); IB.key = key; if (!key) return;
   IB.read = new Set(store.get(ibReadKey(), []));
   if (DEMO) { const h = 36e5; IB.dm = [{ id:'d1', kind:'urgent', title:'Bảo trì Planner tối nay', body:'Chào bạn, từ 22:00 đến 22:30 (giờ Việt Nam) Planner sẽ tạm dừng để nâng cấp. Dữ liệu của bạn vẫn an toàn, bạn không cần làm gì thêm nhé.', createdAt:Date.now() - 2 * h },
@@ -1250,7 +1252,12 @@ function ibStart(){
     IB.chat = { unreadU:1, aAt:Date.now() - h, dayN:2, dayStart:Date.now() - 3 * h, uAt:Date.now() - 3 * h };
     IB.msgs = [{ id:'c1', by:'u', text:'Chào bạn, Planner của mình hôm qua không lưu được việc mới, bạn xem giúp mình với.', at:Date.now() - 3 * h }, { id:'c2', by:'a', text:'Chào bạn, mình đã sửa lỗi đó rồi. Bạn tải lại trang và thử lại giúp mình nhé!', at:Date.now() - h }];
     IB.ready = IB.chatReady = true; ibDot(); return; }
-  IB.unsub.push(db.collection('companion_msgs').where('uids', 'array-contains', u.uid).limit(100).onSnapshot(sn => { IB.dm = sn.docs.map(d => ({ id:d.id, ...d.data() })); ibChanged(); }, e => console.warn('inbox', e.code)));
+  // Thông báo: chỉ tải 30 ngày gần nhất, tối đa 30 tin (mỗi tin = 1 lượt đọc mỗi lần mở web). Cần chỉ mục uids + createdAt (SETUP.md 22.bb);
+  // chưa tạo chỉ mục thì Firebase báo failed-precondition → tạm dùng cách cũ (không lọc ngày) để khách vẫn thấy tin.
+  const nq = db.collection('companion_msgs').where('uids', 'array-contains', u.uid), onNews = sn => { IB.dm = sn.docs.map(d => ({ id:d.id, ...d.data() })); ibChanged(); };
+  const unN = nq.where('createdAt', '>=', new Date(Date.now() - IB_DAYS * 864e5)).orderBy('createdAt', 'desc').limit(30).onSnapshot(onNews, e => {
+    console.warn('inbox', e.code); if (e.code === 'failed-precondition' && IB.key === key) IB.unsub.push(nq.limit(30).onSnapshot(sn => { onNews({ docs:sn.docs.filter(d => tsMs(d.data().createdAt) > Date.now() - IB_DAYS * 864e5) }); }, er => console.warn('inbox', er.code)));
+  }); IB.unsub.push(unN);
   IB.unsub.push(ibChatRef().onSnapshot(d => {
     const before = ibChatUnread(), first = !IB.chatReady; IB.chat = d.exists ? d.data({ serverTimestamps:'estimate' }) : null; IB.chatReady = true;
     const n = ibChatUnread(); if (n > (first ? 0 : before) && !ibChatVisible()) ibAlert(t('ib_new_reply'), IB.chat.lastText || '', 'ib-chat');
@@ -1284,7 +1291,7 @@ const ibChatVisible = () => !!$('ib-box') && IB.tab === 'chat' && !document.hidd
 function ibChatSeen(){ if (DEMO) { IB.chat.unreadU = 0; ibDot(); return; } if (IB.chat && +IB.chat.unreadU) ibChatRef().update({ unreadU:0 }).catch(e => console.warn('chat seen', e.code)); }
 function ibMsgStart(){
   if (IB.msgUnsub || DEMO || !state.user) return;
-  IB.msgUnsub = ibChatRef().collection('m').orderBy('at').limitToLast(100).onSnapshot(sn => {
+  IB.msgUnsub = ibChatRef().collection('m').orderBy('at').limitToLast(40).onSnapshot(sn => {
     if (!$('ib-box')) return ibMsgStop();                              // hộp thư đã đóng: thôi nghe
     IB.msgs = sn.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:'estimate' }) })); ibRender();
   }, e => { console.warn('chat msgs', e.code); IB.msgUnsub = null; });
