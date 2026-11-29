@@ -417,6 +417,7 @@ function loadDemo(){
   content = { texts:{}, images:{}, faq:null };
   if (DEMO_AS) { state.user = { uid:'demo', email:'demo@epstudyroom.com', displayName:'Demo', emailVerified:true, metadata:{ creationTime:new Date().toUTCString() } }; state.isAdmin = DEMO_AS === 'admin'; if (state.isAdmin) loadAdmin().catch(() => {}); }
   library = [{ id:'planner', name:'30-Day Study Planner (PDF)', orderCode:'EP-DEMO1' }];
+  if (DEMO_AS) setTimeout(ibStart, 0);
   if (DEMO_AS) { const d = []; for (let i = Math.min(800, Math.max(0, +QP.get('days') || 11)); i >= 1; i--) d.push(DT.now().minus({ days:i }).toISODate()); profile = { displayName:'Demo', moon:{ startedAt:Date.now() - 12 * 86400000, days:d, rounds:0 } }; state.companion = DEMO_AS === 'admin'; }
 }
 
@@ -530,8 +531,10 @@ auth.onAuthStateChanged(async u => {
     await loadTrial(u);
     if (typeof grpPing === 'function') grpPing();                   // đã biết là Người đồng hành: báo lại trạng thái nhóm học (lần gọi trước còn chạy trước khi biết quyền)
     startLibrary();
+    ibStart();                                                         // hộp thư Người đồng hành (tin admin gửi)
     if (state.companion || state.isAdmin || trialActive()) loadPlanner().then(() => plPrefetch()).catch(() => {});     // tải sẵn planner.js lúc rảnh để mở Planner không phải chờ tải file
   }
+  else ibStop();
   render(true);
 });
 const saveProfileNow = () => {
@@ -681,7 +684,7 @@ function renderChrome(){
     ${state.user ? `<div class="sb-label">${esc(t('nav_account'))}</div>
       <a class="sb-item ${route.name === 'account' && route.args[0] === 'library' ? 'active' : ''}" href="#/account/library" data-act="closeNav">${ic('download')}<span>${esc(t('nav_library'))}</span>${library.length ? `<span class="count">${library.length}</span>` : ''}</a>` : ''}
     ${pwaStandalone() ? '' : `<button type="button" class="sb-item sb-install" data-act="pwaInstall">${ic('download')}<span>${esc(t('pwa_install'))}</span></button>`}
-    ${state.isAdmin ? `<div class="sb-label">Admin</div><a class="sb-item ${route.name === 'admin' ? 'active' : ''}" href="#/admin" data-act="closeNav">${ic('shield')}<span>${esc(t('nav_admin'))}</span>${state.compPending ? `<span class="count">${state.compPending}</span>` : ''}</a>` : ''}
+    ${state.isAdmin ? `<div class="sb-label">Admin</div><a class="sb-item ${route.name === 'admin' ? 'active' : ''}" href="#/admin" data-act="closeNav">${ic('shield')}<span>${esc(t('nav_admin'))}</span>${(state.compPending || 0) + (state.chatUnread || 0) ? `<span class="count">${(state.compPending || 0) + (state.chatUnread || 0)}</span>` : ''}</a>` : ''}
     <div class="sb-foot">${state.user
       ? `<a class="sb-user" href="#/account" data-act="closeNav"><span class="avatar">${esc((displayName() || '?').slice(0, 1).toUpperCase())}</span><div><span class="sb-name"><b>${esc(displayName())}</b>${nameBadge()}</span><small>${esc(state.isAdmin ? 'Admin' : t('nav_account'))}</small></div></a>`
       : `<a class="btn primary" style="width:100%" href="#/account" data-act="closeNav">${ic('user', 'sm')} ${esc(t('nav_signin'))}</a>`}</div>`;
@@ -689,6 +692,7 @@ function renderChrome(){
   $('tb-title').textContent = t(titles[route.name] || 'nav_home');
   const dot = $('cart-dot'); dot.textContent = cartN; dot.classList.toggle('hidden', !cartN);
   $('btn-edit').classList.toggle('hidden', !state.isAdmin);
+  ibDot();
   $('btn-edit').classList.toggle('on', state.editMode);
   $('tab-title').textContent = tabName();
   $('btn-menu').classList.toggle('has-dot', moonNeedsCheckin());   // chấm nhắc điểm danh trên nút menu (điện thoại)
@@ -1216,6 +1220,131 @@ document.addEventListener('pointerdown', e => {
   document.body.appendChild(d); setTimeout(() => d.remove(), 650);
 }, { passive:true });
 window.addEventListener('hashchange', () => { document.body.classList.remove('nav-open'); $('cart-drawer').classList.remove('open'); render(true); window.scrollTo({ top:0 }); });
+
+/* =========================================================
+   HỘP THƯ: (1) THÔNG BÁO admin gửi tới tất cả / một nhóm / từng người khi có sự cố hay cần liên lạc (admin.js → tab "Tin nhắn"),
+   (2) TRÒ CHUYỆN hai chiều giữa khách và admin (mỗi khách một hội thoại).
+   companion_msgs/<id> = { title, body, kind:'info'|'issue'|'urgent', uids:[uid…], grp, n, createdAt }: người nhận chốt lúc admin bấm Gửi
+   companion_msgs/<id>/reads/<uid> = { at, name }: người nhận tự ghi khi mở tin (admin thấy ai đã đọc).
+   chats/<uid> = { name, email, lastAt, lastBy:'u'|'a', lastText, unreadA, unreadU, uAt, aAt, dayStart, dayN }, chats/<uid>/m/<id> = { by:'u'|'a', text, at }.
+   Quyền nằm ở firestore.rules: chỉ admin gửi thông báo; mỗi người chỉ đọc tin có uid của mình; hội thoại chỉ chính khách và admin đọc/ghi.
+   Khách nhắn được nếu là Người đồng hành (kể cả đã hết hạn) hoặc admin đã nhắn trước. Mỗi tin cách nhau ≥ 5 giây, ≤ 30 tin / 24 giờ, ≤ 1000 ký tự.
+   Nút phong bì ở thanh trên chỉ hiện khi tài khoản có thông báo hoặc nhắn được với admin.
+   ========================================================= */
+const IB = { dm:[], read:new Set(), unsub:[], key:'', ready:false, seen:new Set(), open:'', chat:null, chatReady:false, msgs:[], msgUnsub:null, tab:'', sentAt:0, draft:'' };
+const ibHasComp = () => !!(state.companion || state.companionUntil || state.companionSince);
+const ibCanChat = () => ibHasComp() || !!(IB.chat && IB.chat.aAt);
+const ibList = () => IB.dm.slice().sort((a, b) => tsMs(b.createdAt) - tsMs(a.createdAt)).slice(0, 50);
+const ibNewsUnread = () => ibList().filter(x => !IB.read.has(x.id)).length;
+const ibChatUnread = () => (IB.chat && +IB.chat.unreadU) || 0;
+const ibReadKey = () => 'ibread_' + (state.user ? state.user.uid : '');
+const ibChatRef = () => db.collection('chats').doc(state.user.uid);
+function ibStop(){ IB.unsub.forEach(f => { try { f(); } catch (e) {} }); IB.unsub = []; ibMsgStop(); IB.dm = []; IB.ready = false; IB.key = ''; IB.seen = new Set(); IB.chat = null; IB.chatReady = false; IB.msgs = []; ibDot(); }
+function ibMsgStop(){ if (IB.msgUnsub) { try { IB.msgUnsub(); } catch (e) {} IB.msgUnsub = null; } }
+function ibStart(){
+  const u = state.user, key = u && !state.isAdmin ? u.uid + '|' + ibHasComp() : '';
+  if (key === IB.key) return; ibStop(); IB.key = key; if (!key) return;
+  IB.read = new Set(store.get(ibReadKey(), []));
+  if (DEMO) { const h = 36e5; IB.dm = [{ id:'d1', kind:'urgent', title:'Bảo trì Planner tối nay', body:'Chào bạn, từ 22:00 đến 22:30 (giờ Việt Nam) Planner sẽ tạm dừng để nâng cấp. Dữ liệu của bạn vẫn an toàn, bạn không cần làm gì thêm nhé.', createdAt:Date.now() - 2 * h },
+    { id:'d2', kind:'info', title:'Cảm ơn bạn đã đồng hành', body:'Gói của bạn đã được gia hạn. Nếu có gì chưa ổn, bạn nhắn cho mình ở mục Trò chuyện nhé.', createdAt:Date.now() - 50 * h }]; IB.read = new Set(['d2']);
+    IB.chat = { unreadU:1, aAt:Date.now() - h, dayN:2, dayStart:Date.now() - 3 * h, uAt:Date.now() - 3 * h };
+    IB.msgs = [{ id:'c1', by:'u', text:'Chào bạn, Planner của mình hôm qua không lưu được việc mới, bạn xem giúp mình với.', at:Date.now() - 3 * h }, { id:'c2', by:'a', text:'Chào bạn, mình đã sửa lỗi đó rồi. Bạn tải lại trang và thử lại giúp mình nhé!', at:Date.now() - h }];
+    IB.ready = IB.chatReady = true; ibDot(); return; }
+  IB.unsub.push(db.collection('companion_msgs').where('uids', 'array-contains', u.uid).limit(100).onSnapshot(sn => { IB.dm = sn.docs.map(d => ({ id:d.id, ...d.data() })); ibChanged(); }, e => console.warn('inbox', e.code)));
+  IB.unsub.push(ibChatRef().onSnapshot(d => {
+    const before = ibChatUnread(), first = !IB.chatReady; IB.chat = d.exists ? d.data({ serverTimestamps:'estimate' }) : null; IB.chatReady = true;
+    const n = ibChatUnread(); if (n > (first ? 0 : before) && !ibChatVisible()) ibAlert(t('ib_new_reply'), IB.chat.lastText || '', 'ib-chat');
+    if (n && ibChatVisible()) ibChatSeen();
+    ibDot(); if ($('ib-box')) ibRender();
+  }, e => console.warn('chat', e.code)));
+}
+async function ibChanged(){
+  const list = ibList(), fresh = list.filter(x => !IB.read.has(x.id) && !IB.seen.has(x.id));
+  // máy mới / đã xoá dữ liệu trình duyệt: hỏi lại máy chủ xem đã đọc chưa (mỗi tin một lần đọc nhỏ, chỉ với tin máy này chưa biết)
+  await Promise.all(fresh.map(async x => { IB.seen.add(x.id); try { const r = await db.collection('companion_msgs').doc(x.id).collection('reads').doc(state.user.uid).get(); if (r.exists) IB.read.add(x.id); } catch (e) {} }));
+  store.set(ibReadKey(), [...IB.read].slice(-200));
+  const news = list.filter(x => !IB.read.has(x.id) && fresh.includes(x));
+  if (news.length && (IB.ready || news.some(x => x.kind !== 'info'))) ibAlert(t('ib_new') + ': ' + (news[0].title || ''), news[0].body || '', 'ib-' + news[0].id);
+  IB.ready = true; ibDot();
+  if ($('ib-box')) ibRender();
+}
+function ibAlert(title, body, tag){
+  toast('✉️ ' + title, 4500);
+  try { if (document.hidden && window.Notification && Notification.permission === 'granted') new Notification(title, { body:String(body || '').slice(0, 140), tag, icon:'icons/icon-192.png' }); } catch (e) {}
+}
+function ibDot(){
+  const b = $('btn-inbox'); if (!b) return; const n = ibNewsUnread() + ibChatUnread(), any = ibList().length > 0 || ibCanChat() || !!IB.chat;
+  b.classList.toggle('hidden', !any || !state.user || state.isAdmin); const d = $('inbox-dot'); d.textContent = n > 9 ? '9+' : n; d.classList.toggle('hidden', !n);
+  b.setAttribute('aria-label', t('ib_title') + (n ? ' (' + n + ')' : ''));
+}
+const ibKind = k => k === 'urgent' ? `<span class="badge ib-k urgent">${esc(t('ib_k_urgent'))}</span>` : k === 'issue' ? `<span class="badge ib-k issue">${esc(t('ib_k_issue'))}</span>` : `<span class="badge ib-k">${esc(t('ib_k_info'))}</span>`;
+const ibLoc = () => state.lang === 'zh' ? 'zh-CN' : state.lang;
+const ibWhen = ts => DT.fromMillis(tsMs(ts)).setZone(userTZ).setLocale(ibLoc()).toFormat('d LLL, HH:mm');
+const ibChatVisible = () => !!$('ib-box') && IB.tab === 'chat' && !document.hidden;
+function ibChatSeen(){ if (DEMO) { IB.chat.unreadU = 0; ibDot(); return; } if (IB.chat && +IB.chat.unreadU) ibChatRef().update({ unreadU:0 }).catch(e => console.warn('chat seen', e.code)); }
+function ibMsgStart(){
+  if (IB.msgUnsub || DEMO || !state.user) return;
+  IB.msgUnsub = ibChatRef().collection('m').orderBy('at').limitToLast(100).onSnapshot(sn => {
+    if (!$('ib-box')) return ibMsgStop();                              // hộp thư đã đóng: thôi nghe
+    IB.msgs = sn.docs.map(d => ({ id:d.id, ...d.data({ serverTimestamps:'estimate' }) })); ibRender();
+  }, e => { console.warn('chat msgs', e.code); IB.msgUnsub = null; });
+}
+function ibNewsHTML(){
+  const list = ibList();
+  return list.length ? list.map(m => { const op = IB.open === m.id, unread = !IB.read.has(m.id);
+    return `<article class="ib-item${unread ? ' unread' : ''}${op ? ' open' : ''}">
+      <button type="button" class="ib-head" data-act="ibOpen" data-id="${esc(m.id)}" aria-expanded="${op}">${unread ? `<i class="ib-new" aria-label="${esc(t('ib_unread'))}"></i>` : ''}<span class="ib-t"><b>${esc(m.title || '')}</b><span class="small faint">${ibKind(m.kind)} ${esc(ibWhen(m.createdAt))}</span></span>${ic(op ? 'up' : 'down', 'sm')}</button>
+      ${op ? `<div class="ib-body"><p>${esc(m.body || '').replace(/\n/g, '<br>')}</p>${ibCanChat() ? `<button type="button" class="btn secondary sm" data-act="ibReplyTo" data-id="${esc(m.id)}">${ic('mail', 'sm')} ${esc(t('ib_reply'))}</button>` : ''}</div>` : `<p class="ib-prev small muted">${esc(String(m.body || '').slice(0, 110))}${String(m.body || '').length > 110 ? '…' : ''}</p>`}
+    </article>`; }).join('') : `<p class="muted">${esc(t('ib_empty'))}</p>`;
+}
+function ibChatHTML(){
+  const name = esc(branding.name || 'Ép Study Room');
+  const log = IB.msgs.length ? IB.msgs.map(m => `<div class="ib-msg ${m.by === 'a' ? 'them' : 'me'}"><div class="ib-bub">${m.by === 'a' ? `<b class="ib-from">${name}</b>` : ''}${esc(m.text || '').replace(/\n/g, '<br>')}</div><span class="ib-at faint">${esc(ibWhen(m.at))}</span></div>`).join('')
+    : `<p class="small muted ib-empty-chat">${esc(t('ib_chat_empty'))}</p>`;
+  return `<div class="ib-log" id="ib-log">${log}</div>${ibCanChat() ? `<form class="ib-send" data-form="ibChat"><label class="sr-only" for="ib-chat-t">${esc(t('ib_chat_ph'))}</label><textarea class="textarea" id="ib-chat-t" maxlength="1000" rows="2" placeholder="${esc(t('ib_chat_ph'))}">${esc(IB.draft)}</textarea><button class="btn primary" type="submit" aria-label="${esc(t('ib_send'))}">${ic('arrow', 'sm')} <span>${esc(t('ib_send'))}</span></button></form><p class="small faint ib-hint">${esc(t('ib_chat_hint'))}</p>` : ''}`;
+}
+function ibRender(){
+  const box = $('ib-box'); if (!box) return;
+  const ta = $('ib-chat-t'); if (ta) IB.draft = ta.value; const hadFocus = ta && document.activeElement === ta;
+  const showChat = ibCanChat() || IB.msgs.length, showNews = ibList().length > 0;
+  if (!IB.tab || (IB.tab === 'chat' && !showChat) || (IB.tab === 'news' && !showNews)) IB.tab = showNews && (ibNewsUnread() || !showChat) ? 'news' : 'chat';
+  const cn = ibChatUnread(), nn = ibNewsUnread(), tabB = (k, label, n) => `<button type="button" role="tab" class="ib-tab${IB.tab === k ? ' on' : ''}" data-act="ibTab" data-tab="${k}" aria-selected="${IB.tab === k}">${esc(label)}${n ? `<span class="ib-n">${n}</span>` : ''}</button>`;
+  box.innerHTML = `${showChat && showNews ? `<div class="ib-tabs" role="tablist">${tabB('chat', t('ib_tab_chat'), cn)}${tabB('news', t('ib_tab_news'), nn)}</div>` : ''}
+    <div class="ib-pane">${IB.tab === 'chat' ? ibChatHTML() : `<div class="ib-list">${ibNewsHTML()}</div>`}</div>`;
+  if (IB.tab === 'chat') { ibMsgStart(); if (cn) ibChatSeen(); const lg = $('ib-log'); if (lg) lg.scrollTop = lg.scrollHeight; const t2 = $('ib-chat-t'); if (t2 && hadFocus) { t2.focus(); t2.setSelectionRange(t2.value.length, t2.value.length); } }
+}
+async function ibMarkRead(id){
+  if (IB.read.has(id)) return; IB.read.add(id); store.set(ibReadKey(), [...IB.read].slice(-200)); ibDot();
+  if (DEMO) return;
+  try { await db.collection('companion_msgs').doc(id).collection('reads').doc(state.user.uid).set({ at:TS(), name:String(displayName() || '').slice(0, 100) }); } catch (e) { if (e.code !== 'permission-denied') console.warn('inbox read', e.code); }   // đã có (đọc trên máy khác) thì rules từ chối ghi lại: không sao
+}
+Object.assign(ACTIONS, {
+  inbox: () => { $('prefs').classList.remove('open'); $('live-rem').classList.remove('open'); IB.tab = ''; openModal(`<h2 class="ib-h">${ic('mail')} ${esc(t('ib_title'))}</h2><p class="small muted">${esc(t('ib_sub'))}</p><div id="ib-box"></div>`, true);
+    const l = ibList(); if (l[0] && !IB.read.has(l[0].id)) { IB.tab = 'news'; IB.open = l[0].id; ibMarkRead(l[0].id); } ibRender(); },
+  ibOpen: el => { const id = el.dataset.id; IB.open = IB.open === id ? '' : id; if (IB.open) ibMarkRead(id); ibRender(); },
+  ibTab: el => { IB.tab = el.dataset.tab; ibRender(); },
+  ibReplyTo: el => { const m = ibList().find(x => x.id === el.dataset.id); IB.tab = 'chat'; const p = t('ib_about', { t:(m && m.title) || '' }) + ' '; if (!IB.draft.startsWith(p)) IB.draft = p + IB.draft; ibRender(); const ta = $('ib-chat-t'); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }
+});
+FORMS.ibChat = async f => {
+  const ta = f.querySelector('textarea'), text = (ta.value || '').trim().slice(0, 1000), btn = f.querySelector('button'); if (!text) return ta.focus();
+  const c = IB.chat || {}, now = Date.now();
+  if (now - Math.max(IB.sentAt, c.uAt ? tsMs(c.uAt) : 0) < 6000) return toast(t('ib_slow'));
+  const fresh = !c.dayStart || now >= tsMs(c.dayStart) + 864e5;
+  if (!fresh && (+c.dayN || 0) >= 30) return toast(t('ib_cap'), 4000);
+  if (DEMO) { IB.msgs.push({ id:'x' + now, by:'u', text, at:now }); IB.sentAt = now; IB.draft = ''; ta.value = ''; ibRender(); return; }
+  btn.disabled = true;
+  // giao dịch: đọc bản mới nhất của hội thoại trên máy chủ rồi ghi tin + cập nhật hội thoại cùng lúc (rules đòi hai thứ khớp nhau)
+  const write = fr => db.runTransaction(async tx => { const ref = ibChatRef(), d = await tx.get(ref), o = d.exists ? d.data() : {};
+    tx.set(ref, { name:String(displayName() || '').slice(0, 100), email:state.user.email || '', lastAt:TS(), lastBy:'u', lastText:text.slice(0, 140), unreadA:(+o.unreadA || 0) + 1, unreadU:+o.unreadU || 0, uAt:TS(),
+      ...(o.aAt ? { aAt:o.aAt } : {}), dayStart:fr || !o.dayStart ? TS() : o.dayStart, dayN:fr || !o.dayStart ? 1 : (+o.dayN || 0) + 1 });
+    tx.set(ref.collection('m').doc(), { by:'u', text, at:TS() }); });
+  try {
+    try { await write(fresh); } catch (e) { if (e.code !== 'permission-denied' || !c.dayStart) throw e; await write(!fresh); }   // đồng hồ máy lệch so với máy chủ ngay mốc 24 giờ: thử cách tính còn lại
+    IB.sentAt = Date.now(); IB.draft = ''; ta.value = ''; ibMsgStart();
+  } catch (e) { console.warn('chat send', e.code); toast(t('ib_send_err'), 4000); }
+  btn.disabled = false;
+};
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && e.target && e.target.id === 'ib-chat-t') { e.preventDefault(); const f = e.target.form; if (f) f.requestSubmit ? f.requestSubmit() : FORMS.ibChat(f); } });
 
 function boot(){
   state.booted = true; setTimeout(bellHintShow, 3000);
